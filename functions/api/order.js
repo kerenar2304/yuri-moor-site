@@ -68,7 +68,7 @@ export async function onRequestPost({ request, env }) {
     .filter(i => CATALOG[i.id] && (i.fmt === 'print' || DIGITAL.has(i.id)));
   const f = {
     name: noLinks(clean(d.name, 60)), phone: clean(d.phone, 30), email: clean(d.email, 120),
-    street: clean(d.street, 80), house: clean(d.house, 12), apt: clean(d.apt, 12), city: clean(d.city, 60), zip: clean(d.zip, 10)
+    src: noLinks(clean(d.src, 80)), street: clean(d.street, 80), house: clean(d.house, 12), apt: clean(d.apt, 12), city: clean(d.city, 60), zip: clean(d.zip, 10)
   };
   const hasPrint = items.some(i => i.fmt === 'print'), hasPdf = items.some(i => i.fmt === 'pdf');
   const pickup = hasPrint && d.delivery === 'pickup';              // printed books collected in Beer Yaakov: no address
@@ -123,10 +123,11 @@ export async function onRequestPost({ request, env }) {
     from: env.ORDER_FROM, to: [env.ORDER_TO], reply_to: f.email || undefined,
     subject: 'Заказ книг: ' + f.name + ', ' + total + ' ₪',
     text: 'Новый заказ с сайта:\n' + rows.map(r => '• ' + r.text).join('\n') + '\nИтого: ' + totalTxt +
-      '\n\nИмя: ' + f.name + '\nТелефон: ' + f.phone + (addr ? (pickup ? '\nПолучение: ' : '\nАдрес: ') + addr : '') + (f.email ? '\nE-mail: ' + f.email : ''),
+      '\n\nИмя: ' + f.name + '\nТелефон: ' + f.phone + (addr ? (pickup ? '\nПолучение: ' : '\nАдрес: ') + addr : '') + (f.email ? '\nE-mail: ' + f.email : '') + '\nИсточник: ' + (f.src || 'неизвестно'),
     html: wrap('<h2 style="margin:0 0 12px">Новый заказ с сайта</h2>' + orderTable +
       '<p style="margin:16px 0 0"><b>Имя:</b> ' + esc(f.name) + '<br><b>Телефон:</b> <a href="tel:' + esc(f.phone.replace(/[^0-9+]/g, '')) + '">' + esc(f.phone) + '</a>' +
-      (addr ? (pickup ? '<br><b>Получение:</b> ' : '<br><b>Адрес:</b> ') + esc(addr) : '') + (f.email ? '<br><b>E-mail:</b> ' + esc(f.email) : '') + '</p>')
+      (addr ? (pickup ? '<br><b>Получение:</b> ' : '<br><b>Адрес:</b> ') + esc(addr) : '') + (f.email ? '<br><b>E-mail:</b> ' + esc(f.email) : '') +
+      '<br><span style="color:#667">Источник: ' + esc(f.src || 'неизвестно') + '</span></p>')
   });
   if (!toSeller.ok) return json({ ok: false, error: 'send failed' }, 502);
 

@@ -7,6 +7,21 @@
   var byId = {}; BOOKS.forEach(function (b) { byId[b.id] = b; });
   var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  /* where this visit came from (ad campaign or referring site), kept for this tab only and sent with the order
+     so the seller sees which ad sold the book. No personal data: just the utm tag or the referring host. */
+  var SRC_KEY = 'yurimoor:src';
+  (function () {
+    try {
+      if (sessionStorage.getItem(SRC_KEY)) return;
+      var q = new URLSearchParams(location.search), h = location.hash.indexOf('?') > -1 ? new URLSearchParams(location.hash.split('?')[1]) : null;
+      var get = function (k) { return q.get(k) || (h && h.get(k)) || ''; };
+      var camp = get('utm_campaign'), via = get('utm_source'), ref = '';
+      try { ref = document.referrer ? new URL(document.referrer).hostname.replace(/^www./, '') : ''; } catch (e) {}
+      if (ref === location.hostname.replace(/^www./, '')) ref = '';
+      var src = camp ? (via ? via + ' / ' : '') + camp : (get('fbclid') ? 'facebook (без метки)' : ref);
+      sessionStorage.setItem(SRC_KEY, (src || 'прямой заход').slice(0, 80));
+    } catch (e) {}
+  })();
   var SERIES = { hebrew: 'Занимательный иврит', detective: 'Детективы', other: 'Израиль и разговорник' };
 
   /* ---------- cookie consent and the Meta pixel ----------
@@ -564,6 +579,7 @@
     // Only book ids travel; the server takes titles and prices from its own catalog.
     coBtn.classList.add('busy');
     var order = { items: cart.map(function (c) { return { id: c.id, fmt: c.fmt, q: c.q }; }), turnstile: d.get('cf-turnstile-response') || '' };
+    try { order.src = sessionStorage.getItem(SRC_KEY) || ''; } catch (e) { order.src = ''; }
     // book prices only (without postage); sent to Meta just as ids and a sum, never the buyer's details
     var bought = { content_ids: order.items.map(function (i) { return i.id; }), content_type: 'product', currency: 'ILS',
       value: order.items.reduce(function (s, i) { return s + i.q * (i.fmt === 'pdf' ? SHOP.PDF_PRICE : SHOP.PRICE); }, 0) };
