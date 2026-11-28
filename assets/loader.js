@@ -20,7 +20,12 @@
   function done() {
     if (finished) return; finished = true;
     tilt = 0; lastX = null; place(CX, CY); L.classList.add('found');
-    setTimeout(function () { L.classList.add('out'); document.documentElement.classList.remove('ldr-on'); }, calm ? 600 : 1300);
+    setTimeout(function () {
+      L.classList.add('out'); document.documentElement.classList.remove('ldr-on');
+      // the page could not scroll while the loader held it, so a link like /#detective (the ads) lands at the top: go to the section now
+      var id = decodeURIComponent(location.hash.slice(1)), t = id && document.getElementById(id);
+      if (t) t.scrollIntoView({ behavior: 'instant', block: 'start' });
+    }, calm ? 600 : 1300);
     setTimeout(function () { L.remove(); }, calm ? 1200 : 2000);
   }
   if (calm) return setTimeout(done, 200);
