@@ -2402,3 +2402,8 @@ html .pg-more #grid.grid{grid-template-columns:repeat(5,minmax(0,1fr))!important
 .cart-thanks .th-pay .btn{flex:1 1 180px}
 .cart-thanks .th-pay svg{width:1.25em;height:1.25em;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round}
 .cart-thanks .th-or{font-size:var(--t5)!important;color:var(--mute)}
+/* WhatsApp order in the cart, above the form */
+.cart-wa{display:grid;gap:8px;padding:14px 16px;border-radius:14px;background:#e3f2fb}
+.cart-wa .btn{width:100%;justify-content:center;gap:8px}
+.cart-wa .btn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6}
+.cart-wa p{margin:0;font:400 13.5px/1.45 var(--fam);color:var(--dark)}

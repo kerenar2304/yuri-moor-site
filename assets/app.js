@@ -435,6 +435,23 @@
     $('#cart-sum').textContent = (sum + ship) + ' ₪' + (unknown ? ' + цифровая копия' : '');
     $('#cart-note').textContent = 'Сейчас платить не нужно: мы свяжемся с вами, подтвердим заказ, и вы оплатите через Bit или банковским переводом. ' +
       (hasPdf ? 'Цифровая копия придёт на e-mail после оплаты. После отправки файла отменить покупку цифровой копии нельзя, до отправки можно бесплатно.' : '');
+    // order in WhatsApp instead of the form: the cart goes into the message, the buyer only presses send
+    var waBox = $('#cart-wa');
+    if (!waBox && $('#checkout')) {
+      waBox = document.createElement('div'); waBox.className = 'cart-wa'; waBox.id = 'cart-wa';
+      waBox.innerHTML = '<a class="btn solid sm" target="_blank" rel="noopener" data-cart-wa>' + ICON_WA + 'Заказать в WhatsApp</a>' +
+        '<p>Без формы: откроется WhatsApp с вашим заказом, останется только отправить. Или заполните форму ниже.</p>';
+      $('#checkout').insertAdjacentElement('beforebegin', waBox);
+      $('[data-cart-wa]', waBox).addEventListener('click', function () {
+        track('Contact', { content_ids: cart.map(function (c) { return c.id; }), content_type: 'product', currency: 'ILS' });
+      });
+    }
+    if (waBox && cart.length) {
+      var waLines = cart.map(function (c) { var b = byId[c.id]; return '• ' + (b.ru || b.title) + ' (' + (c.fmt === 'pdf' ? 'цифровая копия' : 'печатная') + ') × ' + c.q + ' - ' + priceOf(c) * c.q + ' ₪'; });
+      if (ship) waLines.push('• Доставка почтой - ' + ship + ' ₪');
+      if (hasPrint && pickup) waLines.push('• Самовывоз в Беэр-Якове');
+      $('[data-cart-wa]', waBox).href = 'https://wa.me/' + SHOP.PHONE + '?text=' + encodeURIComponent('Здравствуйте! Хочу заказать книги Юрия Моор-Мурадова:\n' + waLines.join('\n') + '\nИтого: ' + (sum + ship) + ' ₪');
+    }
     $$('#checkout [data-need]').forEach(function (l) {
       var on = l.dataset.need === 'email' ? hasPdf : l.dataset.need === 'post' ? hasPrint && !pickup : hasPrint;
       l.hidden = !on; $$('input', l).forEach(function (i) { i.required = on && !i.hasAttribute('data-opt'); });
@@ -461,6 +478,8 @@
     var go = document.createElement('button'); go.type = 'button'; go.className = 'qb-go'; go.setAttribute('data-go-cart', '');
     go.innerHTML = 'Оформить заказ <span aria-hidden="true">→</span>';
     after.insertAdjacentElement('afterend', go); go.focus({ preventScroll: true });
+    // on a short phone the button lands below the fold: bring it into view
+    setTimeout(function () { var r = go.getBoundingClientRect(); if (r.bottom > innerHeight - 70) go.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' }); }, 60);
   }
   document.addEventListener('click', function (e) { if (e.target.closest('[data-go-cart]')) { qbClose(); if (dlg && dlg.open) dlg.close(); openCart(); } });
   var addBtn = $('#bd-add');
