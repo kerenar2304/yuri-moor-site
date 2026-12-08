@@ -2407,3 +2407,77 @@ html .pg-more #grid.grid{grid-template-columns:repeat(5,minmax(0,1fr))!important
 .cart-wa .btn{width:100%;justify-content:center;gap:8px}
 .cart-wa .btn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6}
 .cart-wa p{margin:0;font:400 13.5px/1.45 var(--fam);color:var(--dark)}
+
+/* ============ NEW YEAR GIFT (Dec 2026): the gift ad's night, fir branches, baubles and snow (canvas in assets/gift.js) ============ */
+.gift-sec{padding:calc(70*var(--u)) 20px calc(10*var(--u))}
+.gift-sec[hidden]{display:none}
+.gift{--gold:#F2B85B;--cream:#F4EEDF;position:relative;max-width:calc(1240*var(--u));margin:0 auto;padding:calc(150*var(--u)) calc(64*var(--u)) calc(56*var(--u));border-radius:32px;overflow:hidden;isolation:isolate;
+  background:radial-gradient(70% 60% at 50% 38%,#1b3358 0%,#0f1d33 70%,#0a1426 100%);color:var(--cream);display:grid;gap:calc(44*var(--u))}
+.gift::after{content:"";position:absolute;left:50%;top:44%;width:70%;height:50%;transform:translate(-50%,-50%);z-index:-1;pointer-events:none;
+  background:radial-gradient(closest-side,rgba(255,196,120,.22),rgba(255,196,120,0))}
+.gift-fx{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
+.gift-head{display:grid;gap:12px;justify-items:center;text-align:center}
+.gift-kick{margin:0;font:600 14px/1 "Oswald",var(--fam);letter-spacing:.32em;text-transform:uppercase;color:var(--gold)}
+.gift-head h2,html[data-font] .gift-head h2{margin:0;font:600 clamp(40px,5vw,78px)/.98 "Oswald",var(--fam);text-transform:uppercase;color:var(--cream);letter-spacing:.01em}
+.gift-head h2 em{display:block;font-style:normal;color:var(--gold)}
+.gift-lead{margin:6px 0 0;font:400 clamp(18px,1.6vw,24px)/1.4 var(--fam);color:#D8D2C6}
+.gift-count{margin:4px 0 0;display:inline-flex;align-items:center;gap:10px;padding:8px 18px;border-radius:999px;border:1px solid rgba(242,184,91,.45);background:rgba(255,255,255,.06);
+  font:500 var(--t5)/1.3 var(--fam);color:var(--cream)}
+.gift-count::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--gold);box-shadow:0 0 10px var(--gold)}
+.gift-books{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:calc(28*var(--u));align-items:stretch}
+.gift-book{display:grid;justify-items:center;align-content:start;gap:12px;text-align:center;padding:22px 20px 24px;border-radius:22px;
+  background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,.03));border:1px solid rgba(255,255,255,.1);backdrop-filter:blur(3px);transition:transform .4s var(--ease),border-color .4s}
+.gift-book:hover{transform:translateY(-6px);border-color:rgba(242,184,91,.45)}
+.gb-for{margin:0;font:600 12px/1.2 "Oswald",var(--fam);letter-spacing:.18em;text-transform:uppercase;color:var(--gold)}
+.gift-book img{width:clamp(140px,13.5vw,200px);height:auto;aspect-ratio:300/430;object-fit:cover;border-radius:4px;margin:6px 0;box-shadow:0 26px 46px rgba(0,0,0,.55)}
+.gift-book:nth-child(1) img{transform:rotate(-3deg)}.gift-book:nth-child(3) img{transform:rotate(3deg)}
+.gift-book h3{margin:0;font:600 clamp(18px,1.5vw,22px)/1.2 var(--fam);color:var(--cream);max-width:22ch}
+.gb-txt{margin:0;font:400 var(--t5)/1.5 var(--fam);color:#C9C3B6;max-width:30ch}
+.gift-fmts{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:6px}
+.gift-chip{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:8px;min-height:46px;padding:0 18px;border-radius:14px;
+  border:1.5px solid rgba(242,184,91,.55);background:rgba(255,255,255,.08);font:600 16px/1 var(--fam);color:#E6E0D4;transition:background .25s,transform .2s}
+.gift-chip b{font-weight:700;font-size:18px;color:var(--gold)}
+.gift-chip:hover{background:rgba(242,184,91,.18)}
+.gift-chip:active{transform:scale(.96)}
+.gift-chip:focus-visible,.gift-go:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.gift-chip.done{background:var(--gold);color:#0f1d33}.gift-chip.done b{color:#0f1d33}
+.gift-set{display:flex;align-items:center;gap:24px;padding:18px 24px;border-radius:22px;border:1.5px dashed rgba(242,184,91,.5);background:rgba(242,184,91,.07)}
+.gs-covers{display:flex;flex:none;padding-left:14px}
+.gs-covers img{width:54px;aspect-ratio:300/430;object-fit:cover;border-radius:3px;margin-left:-14px;box-shadow:0 8px 18px rgba(0,0,0,.5)}
+.gs-covers img:nth-child(1){transform:rotate(-8deg)}.gs-covers img:nth-child(3){transform:rotate(8deg)}
+.gs-txt{display:grid;gap:4px;flex:1;font:400 var(--t5)/1.4 var(--fam);color:#C9C3B6}
+.gs-txt b{font:600 clamp(18px,1.6vw,24px)/1.2 var(--fam);color:var(--cream)}
+.gift-foot{display:flex;align-items:center;justify-content:space-between;gap:28px;padding-top:calc(26*var(--u));border-top:1px solid rgba(255,255,255,.12)}
+.gift-info{margin:0;padding:0;list-style:none;display:grid;gap:8px;font:400 var(--t5)/1.5 var(--fam);color:#C9C3B6}
+.gift-info b{color:var(--cream);font-weight:600}
+.gift-go{all:unset;box-sizing:border-box;cursor:pointer;flex:none;display:inline-flex;align-items:center;justify-content:center;gap:12px;min-height:60px;padding:0 36px;border-radius:999px;
+  background:#d33a2c;color:#fff;font:700 18px/1 var(--fam);box-shadow:0 12px 26px rgba(0,0,0,.4);transition:background .25s,transform .25s}
+.gift-go:hover{background:#e04a3b;transform:translateY(-2px)}
+.gift-go span{transition:transform .3s var(--ease)}.gift-go:hover span{transform:translateX(4px)}
+@media (max-width:760px){
+  .gift-sec{padding:40px 8px 6px}
+  .gift{padding:110px 16px 24px;border-radius:22px;gap:26px}
+  .gift-head h2,html[data-font] .gift-head h2{font-size:40px}
+  .gift-kick{font-size:12px}
+  .gift-books{grid-template-columns:1fr;gap:16px}
+  .gift-book{grid-template-columns:104px 1fr;justify-items:start;text-align:start;column-gap:16px;row-gap:8px;padding:18px 16px}
+  .gift-book .gb-for{grid-column:1/-1}
+  .gift-book img{grid-row:span 3;width:104px;margin:0}
+  .gift-book:nth-child(n) img{transform:none}
+  .gift-book h3{font-size:18px}
+  .gift-fmts{grid-column:1/-1;justify-content:stretch}
+  .gift-fmts .gift-chip{flex:1;justify-content:center}
+  .gift-set{flex-wrap:wrap;gap:14px;padding:16px}
+  .gs-btn{width:100%;justify-content:center}
+  .gift-foot{flex-direction:column;align-items:stretch}
+  .gift-go{width:100%}
+}
+/* the site's two-tone h2 rule would make the second line navy and light: keep the ad's cream + gold */
+html body .gift-sec .gift-head h2{font:600 clamp(44px,5.4vw,84px)/.98 "Oswald",var(--fam);color:var(--cream);text-transform:uppercase}
+html body .gift-sec .gift-head h2 em{display:block;font:inherit;font-style:normal;color:var(--gold)}
+@media (max-width:760px){html body .gift-sec .gift-head h2{font-size:42px}}
+.gift-chip b{white-space:nowrap}
+@media (max-width:760px){
+  .gift{padding-top:150px}
+  .gift-chip{padding:0 12px;font-size:15px;gap:6px}.gift-chip b{font-size:16px}
+}
