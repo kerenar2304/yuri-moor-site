@@ -67,6 +67,30 @@
     location.reload();
   });
 
+  /* ---------- WhatsApp: which ad brought this visitor ----------
+     Every WhatsApp button gets a short code on the first line of its message (код: TL), so the seller sees in the chat
+     which ad the buyer came from, and the click counts as Contact in the pixel (consented visitors only). */
+  var AD_CODES = { 'sales-totah-long': 'TL', 'sales-totah': 'T', 'retarget': 'R', 'sales-gift': 'G', 'sales-detective': 'D', 'sales': 'S', 'ad1': 'A1', 'ad2': 'A2', 'ad3': 'A3' };
+  function adCode() {
+    var s = ''; try { s = sessionStorage.getItem(SRC_KEY) || ''; } catch (e) {}
+    if (!s || s === 'прямой заход') return '';
+    var camp = s.split(' / ').pop();
+    if (AD_CODES[camp]) return AD_CODES[camp];
+    if (/^facebook \(/.test(s)) return 'F';
+    return camp.replace(/^(www\.|m\.|l\.|lm\.)/, '').slice(0, 24);
+  }
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[href*="wa.me/"]'); if (!a) return;
+    var code = adCode();
+    if (code) {
+      try {
+        var u = new URL(a.href), t = u.searchParams.get('text') || '', tag = '(код: ' + code + ')';
+        if (t.indexOf('(код: ') === -1) { u.searchParams.set('text', tag + '\n' + (t || 'Здравствуйте! ')); a.href = u.toString(); }
+      } catch (err) {}
+    }
+    if (!a.hasAttribute('data-cart-wa')) track('Contact', { content_name: 'whatsapp', content_category: code || 'direct' });
+  }, true);
+
   /* ---------- covers ---------- */
   function coverHTML(b, lazy) {
     if (b.cover) return '<img src="assets/covers/thumb/' + b.cover + '.webp" srcset="assets/covers/thumb/' + b.cover + '.webp 480w, assets/covers/' + b.cover + '.webp 830w" sizes="(max-width:700px) 45vw, 320px" width="480" height="679" alt="Обложка: ' + esc(b.ru || b.title) + '"' + (lazy ? ' loading="lazy"' : '') + ' decoding="async">';
@@ -471,7 +495,7 @@
         '<p>Без формы: откроется WhatsApp с вашим заказом, останется только отправить. Или заполните форму ниже.</p>';
       $('#checkout').insertAdjacentElement('beforebegin', waBox);
       $('[data-cart-wa]', waBox).addEventListener('click', function () {
-        track('Contact', { content_ids: cart.map(function (c) { return c.id; }), content_type: 'product', currency: 'ILS' });
+        track('Contact', { content_ids: cart.map(function (c) { return c.id; }), content_type: 'product', currency: 'ILS', content_name: 'whatsapp-cart', content_category: adCode() || 'direct' });
       });
     }
     if (waBox && cart.length) {
