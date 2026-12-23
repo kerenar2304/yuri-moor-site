@@ -427,13 +427,16 @@
     cart.forEach(function (c) { var p = priceOf(c); if (p) sum += p * c.q; else unknown = true; if (c.fmt === 'pdf') hasPdf = true; else hasPrint = true; });
     // the address is asked only for printed books sent by post, the e-mail only for a digital copy
     var pickup = !!document.querySelector('#checkout [name=delivery][value=pickup]:checked');
+    var payNow = !!document.querySelector('#checkout [name=pay]:checked:not([value=later])');
     // printed books by post: one flat postage per order, shown as its own line above the total; pickup is free
     var ship = hasPrint && !pickup ? (SHOP.SHIPPING || 0) : 0, shipEl = $('#cart-ship');
     if (!shipEl) { shipEl = document.createElement('p'); shipEl.className = 'cart-ship'; shipEl.id = 'cart-ship'; $('.cart-sum').insertAdjacentElement('beforebegin', shipEl); }
     shipEl.hidden = !hasPrint;
     shipEl.innerHTML = '<span>' + (pickup ? 'Самовывоз в Беэр-Якове' : 'Доставка почтой') + '</span><b>' + (pickup ? 'бесплатно' : ship + ' ₪') + '</b>';
     $('#cart-sum').textContent = (sum + ship) + ' ₪' + (unknown ? ' + цифровая копия' : '');
-    $('#cart-note').textContent = 'Сейчас платить не нужно: мы свяжемся с вами, подтвердим заказ, и вы оплатите через Bit или банковским переводом. ' +
+    $('#cart-note').textContent = payNow ? 'После кнопки «Оформить» откроется защищённая страница оплаты (Morning). Чек придёт на e-mail. ' +
+      (hasPdf ? 'Цифровая копия придёт на e-mail сразу после оплаты; после отправки файла отменить покупку цифровой копии нельзя.' : 'Печатные книги отправим в ближайшие дни.') :
+      'Сейчас платить не нужно: мы свяжемся с вами, подтвердим заказ, и вы оплатите через Bit или банковским переводом. ' +
       (hasPdf ? 'Цифровая копия придёт на e-mail после оплаты. После отправки файла отменить покупку цифровой копии нельзя, до отправки можно бесплатно.' : '');
     // order in WhatsApp instead of the form: the cart goes into the message, the buyer only presses send
     var waBox = $('#cart-wa');
@@ -453,9 +456,14 @@
       $('[data-cart-wa]', waBox).href = 'https://wa.me/' + SHOP.PHONE + '?text=' + encodeURIComponent('Здравствуйте! Хочу заказать книги Юрия Моор-Мурадова:\n' + waLines.join('\n') + '\nИтого: ' + (sum + ship) + ' ₪');
     }
     $$('#checkout [data-need]').forEach(function (l) {
-      var on = l.dataset.need === 'email' ? hasPdf : l.dataset.need === 'post' ? hasPrint && !pickup : hasPrint;
+      var on = l.dataset.need === 'email' ? hasPdf || payNow : l.dataset.need === 'post' ? hasPrint && !pickup : hasPrint;
       l.hidden = !on; $$('input', l).forEach(function (i) { i.required = on && !i.hasAttribute('data-opt'); });
     });
+    var emLbl = $('#checkout [data-need=email] span');
+    var legal = $('#checkout .cart-legal');
+    if (legal) { if (!legal.dataset.later) legal.dataset.later = legal.innerHTML;
+      legal.innerHTML = payNow ? 'Оплата на защищённой странице Morning (платёжный сервис Grow); данные карты мы не видим и не храним. Оформляя заказ, вы соглашаетесь с <a href="terms">условиями покупки</a> и <a href="privacy">политикой конфиденциальности</a>.' : legal.dataset.later; }
+    if (emLbl) emLbl.textContent = payNow ? (hasPdf ? 'E-mail для чека и цифровой копии' : 'E-mail для чека') : 'E-mail для цифровой копии';
     coCheck();
   }
   function add(id, fmt) {
@@ -514,6 +522,16 @@
       '<label><input type="radio" name="delivery" value="pickup"> Самовывоз в Беэр-Якове, бесплатно</label>';
     var addrBox = $('.co-addr', co); addrBox.dataset.need = 'post'; co.insertBefore(dv, addrBox);
     dv.addEventListener('change', renderCart);
+  }
+  // paying on the site (card or Bit on Morning's page) appears only once SHOP.ONLINE_PAY is switched on
+  if (co && SHOP.ONLINE_PAY && !$('[name=pay]', co)) {
+    var pf = document.createElement('fieldset'); pf.className = 'co-deliv co-pay';
+    pf.innerHTML = '<legend>Оплата</legend>' +
+      '<label><input type="radio" name="pay" value="card" checked> Картой сейчас</label>' +
+      '<label><input type="radio" name="pay" value="bit"> Через Bit сейчас</label>' +
+      '<label><input type="radio" name="pay" value="later"> Позже: Bit или перевод, после звонка</label>';
+    co.insertBefore(pf, $('[data-need=email]', co) || $('button[type=submit]', co));
+    pf.addEventListener('change', renderCart);
   }
   // the button stays dimmed until every required field is filled in
   var coBtn = co && $('button[type=submit]', co), coErr = $('#cart-err');
@@ -602,16 +620,34 @@
     // book prices only (without postage); sent to Meta just as ids and a sum, never the buyer's details
     var bought = { content_ids: order.items.map(function (i) { return i.id; }), content_type: 'product', currency: 'ILS',
       value: order.items.reduce(function (s, i) { return s + i.q * (i.fmt === 'pdf' ? SHOP.PDF_PRICE : SHOP.PRICE); }, 0) };
-    ['name', 'phone', 'email', 'street', 'house', 'apt', 'city', 'zip', 'website', 'delivery'].forEach(function (k) { order[k] = d.get(k) || ''; });
+    ['name', 'phone', 'email', 'street', 'house', 'apt', 'city', 'zip', 'website', 'delivery', 'pay'].forEach(function (k) { order[k] = d.get(k) || ''; });
     fetch('api/order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(order) })
       .then(function (r) {
-        if (r.ok) { track('Purchase', bought); return done(); }
+        if (r.ok) return r.json().then(function (j) {
+          track('Purchase', bought);
+          // paying now: the order is already in the seller's mail; the cart stays until the payment page sends the buyer back
+          if (j && j.payUrl && /^https:\/\//.test(j.payUrl)) { location.href = j.payUrl; return; }
+          done();
+        }, function () { track('Purchase', bought); done(); });
         if (r.status === 422) return r.json().then(function (j) { fail(j.fields); }, function () { fail(); });
         fail(); // too many tries (429), a failed bot check (403), or mail down (502/503)
       }, function () { fail(); });
   });
   renderCart();
-  $$('[data-cart-count]').forEach(function (b) { b.classList.remove('pop'); });
+  // back from Morning's payment page: ?paid=1 (paid) or ?paid=0 (not paid), then the address is cleaned
+  (function () {
+    var m = /[?&]paid=([01])/.exec(location.search); if (!m) return;
+    history.replaceState(null, '', location.pathname + location.hash);
+    var th = $('#cart-thanks'); if (!th) return;
+    if (m[1] === '1') {
+      cart = []; save(); renderCart();
+      th.innerHTML = '<b>Спасибо, оплата прошла!</b><p>Чек придёт на e-mail. Цифровые книги придут туда же в течение нескольких минут, печатные отправим в ближайшие дни.</p>';
+    } else {
+      th.innerHTML = '<b>Оплата не прошла</b><p>Деньги не списаны. Можно попробовать ещё раз в корзине или написать нам в WhatsApp: ' + esc(SHOP.PHONE_TXT || '') + '.</p>';
+    }
+    th.hidden = false; $('#cart-empty').hidden = true; openCart(); th.tabIndex = -1; th.focus();
+  })();
+  $('[data-cart-count]').forEach(function (b) { b.classList.remove('pop'); });
 
 
 
