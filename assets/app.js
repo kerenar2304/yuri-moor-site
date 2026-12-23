@@ -539,6 +539,12 @@
     co.insertBefore(pf, $('[data-need=email]', co) || $('button[type=submit]', co));
     pf.addEventListener('change', renderCart);
   }
+  // consent to the terms: a checkbox with links, required before ordering (also a condition of the card clearing)
+  if (co && !$('[name=agree]', co)) {
+    var ag = document.createElement('label'); ag.className = 'co-agree';
+    ag.innerHTML = '<input type="checkbox" name="agree" value="1" required> <span>Мне есть 18 лет, я прочитал(а) и принимаю <a href="terms" target="_blank">условия покупки</a> и <a href="privacy" target="_blank">политику конфиденциальности</a></span>';
+    co.insertBefore(ag, $('button[type=submit]', co));
+  }
   // the button stays dimmed until every required field is filled in
   var coBtn = co && $('button[type=submit]', co), coErr = $('#cart-err');
   function coCheck() {
@@ -557,7 +563,7 @@
     coBtn.parentNode.insertBefore(ts, coBtn);
     var tsj = document.createElement('script'); tsj.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js'; tsj.async = true; tsj.defer = true; document.head.appendChild(tsj);
   }
-  var FIELD_RU = { name: 'имя и фамилия', phone: 'телефон (не меньше 9 цифр)', delivery: 'способ получения', pay: 'способ оплаты', email: 'e-mail', street: 'улица', house: 'дом', apt: 'квартира', city: 'город', zip: 'индекс', items: 'корзина', turnstile: 'проверка «я не робот»' };
+  var FIELD_RU = { name: 'имя и фамилия', phone: 'телефон (не меньше 9 цифр)', delivery: 'способ получения', pay: 'способ оплаты', agree: 'согласие с условиями покупки', email: 'e-mail', street: 'улица', house: 'дом', apt: 'квартира', city: 'город', zip: 'индекс', items: 'корзина', turnstile: 'проверка «я не робот»' };
   if (co) co.addEventListener('submit', function (e) {
     e.preventDefault();
     if (coBtn.classList.contains('busy')) return; // one order per click, even with a double Enter
@@ -627,7 +633,7 @@
     // book prices only (without postage); sent to Meta just as ids and a sum, never the buyer's details
     var bought = { content_ids: order.items.map(function (i) { return i.id; }), content_type: 'product', currency: 'ILS',
       value: order.items.reduce(function (s, i) { return s + i.q * (i.fmt === 'pdf' ? SHOP.PDF_PRICE : SHOP.PRICE); }, 0) };
-    ['name', 'phone', 'email', 'street', 'house', 'apt', 'city', 'zip', 'website', 'delivery', 'pay'].forEach(function (k) { order[k] = d.get(k) || ''; });
+    ['name', 'phone', 'email', 'street', 'house', 'apt', 'city', 'zip', 'website', 'delivery', 'pay', 'agree'].forEach(function (k) { order[k] = d.get(k) || ''; });
     fetch('api/order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(order) })
       .then(function (r) {
         if (r.ok) return r.json().then(function (j) {

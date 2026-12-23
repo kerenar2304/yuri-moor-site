@@ -79,6 +79,7 @@ export async function onRequestPost({ request, env }) {
   // the same rules as the form: nothing is sent unless every required field is filled
   const missing = [];
   if (!items.length) missing.push('items');
+  if (d.agree !== '1') missing.push('agree');                      // the terms checkbox
   if (f.name.length < 3) missing.push('name');
   if (!/^[0-9+()\- ]{9,}$/.test(f.phone) || (f.phone.match(/[0-9]/g) || []).length < 9) missing.push('phone');
   if (hasPrint && !pickup) {
