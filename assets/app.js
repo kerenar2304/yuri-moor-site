@@ -427,7 +427,12 @@
     cart.forEach(function (c) { var p = priceOf(c); if (p) sum += p * c.q; else unknown = true; if (c.fmt === 'pdf') hasPdf = true; else hasPrint = true; });
     // the address is asked only for printed books sent by post, the e-mail only for a digital copy
     var pickup = !!document.querySelector('#checkout [name=delivery][value=pickup]:checked');
-    var payNow = !!document.querySelector('#checkout [name=pay]:checked:not([value=later])');
+    // cash is offered only for printed books collected in Beer Yaakov
+    var cashBox = document.querySelector('#checkout [data-cash]');
+    if (cashBox) { var cashOk = hasPrint && pickup; cashBox.hidden = !cashOk;
+      if (!cashOk && $('input', cashBox).checked) $('#checkout [name=pay][value=card]').checked = true; }
+    var payNow = !!document.querySelector('#checkout [name=pay]:checked:not([value=cash])');
+    var payCash = !!document.querySelector('#checkout [name=pay][value=cash]:checked');
     // printed books by post: one flat postage per order, shown as its own line above the total; pickup is free
     var ship = hasPrint && !pickup ? (SHOP.SHIPPING || 0) : 0, shipEl = $('#cart-ship');
     if (!shipEl) { shipEl = document.createElement('p'); shipEl.className = 'cart-ship'; shipEl.id = 'cart-ship'; $('.cart-sum').insertAdjacentElement('beforebegin', shipEl); }
@@ -436,6 +441,7 @@
     $('#cart-sum').textContent = (sum + ship) + ' ₪' + (unknown ? ' + цифровая копия' : '');
     $('#cart-note').textContent = payNow ? 'После кнопки «Оформить» откроется защищённая страница оплаты (Morning). Чек придёт на e-mail. ' +
       (hasPdf ? 'Цифровая копия придёт на e-mail сразу после оплаты; после отправки файла отменить покупку цифровой копии нельзя.' : 'Печатные книги отправим в ближайшие дни.') :
+      payCash ? 'Оплата наличными при получении в Беэр-Якове. Мы свяжемся с вами, чтобы договориться о времени.' + (hasPdf ? ' Цифровая копия придёт на e-mail после оплаты.' : '') :
       'Сейчас платить не нужно: мы свяжемся с вами, подтвердим заказ, и вы оплатите через Bit или банковским переводом. ' +
       (hasPdf ? 'Цифровая копия придёт на e-mail после оплаты. После отправки файла отменить покупку цифровой копии нельзя, до отправки можно бесплатно.' : '');
     // order in WhatsApp instead of the form: the cart goes into the message, the buyer only presses send
@@ -462,7 +468,7 @@
     var emLbl = $('#checkout [data-need=email] span');
     var legal = $('#checkout .cart-legal');
     if (legal) { if (!legal.dataset.later) legal.dataset.later = legal.innerHTML;
-      legal.innerHTML = payNow ? 'Оплата на защищённой странице Morning (платёжный сервис Grow); данные карты мы не видим и не храним. Оформляя заказ, вы соглашаетесь с <a href="terms">условиями покупки</a> и <a href="privacy">политикой конфиденциальности</a>.' : legal.dataset.later; }
+      legal.innerHTML = payCash ? 'Оплата наличными при самовывозе. Оформляя заказ, вы соглашаетесь с <a href="terms">условиями покупки</a> и <a href="privacy">политикой конфиденциальности</a>.' : payNow ? 'Оплата на защищённой странице Morning (платёжный сервис Grow); данные карты мы не видим и не храним. Оформляя заказ, вы соглашаетесь с <a href="terms">условиями покупки</a> и <a href="privacy">политикой конфиденциальности</a>.' : legal.dataset.later; }
     if (emLbl) emLbl.textContent = payNow ? (hasPdf ? 'E-mail для чека и цифровой копии' : 'E-mail для чека') : 'E-mail для цифровой копии';
     coCheck();
   }
@@ -529,7 +535,7 @@
     pf.innerHTML = '<legend>Оплата</legend>' +
       '<label><input type="radio" name="pay" value="card" checked> Картой сейчас</label>' +
       '<label><input type="radio" name="pay" value="bit"> Через Bit сейчас</label>' +
-      '<label><input type="radio" name="pay" value="later"> Позже: Bit или перевод, после звонка</label>';
+      '<label data-cash hidden><input type="radio" name="pay" value="cash"> Наличными при самовывозе</label>';
     co.insertBefore(pf, $('[data-need=email]', co) || $('button[type=submit]', co));
     pf.addEventListener('change', renderCart);
   }
@@ -551,7 +557,7 @@
     coBtn.parentNode.insertBefore(ts, coBtn);
     var tsj = document.createElement('script'); tsj.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js'; tsj.async = true; tsj.defer = true; document.head.appendChild(tsj);
   }
-  var FIELD_RU = { name: 'имя и фамилия', phone: 'телефон (не меньше 9 цифр)', delivery: 'способ получения', email: 'e-mail', street: 'улица', house: 'дом', apt: 'квартира', city: 'город', zip: 'индекс', items: 'корзина', turnstile: 'проверка «я не робот»' };
+  var FIELD_RU = { name: 'имя и фамилия', phone: 'телефон (не меньше 9 цифр)', delivery: 'способ получения', pay: 'способ оплаты', email: 'e-mail', street: 'улица', house: 'дом', apt: 'квартира', city: 'город', zip: 'индекс', items: 'корзина', turnstile: 'проверка «я не робот»' };
   if (co) co.addEventListener('submit', function (e) {
     e.preventDefault();
     if (coBtn.classList.contains('busy')) return; // one order per click, even with a double Enter
@@ -605,7 +611,8 @@
       coBtn.classList.remove('busy'); co.reset();
       cart = []; save(); renderCart();
       var th = $('#cart-thanks'); th.hidden = false; $('#cart-empty').hidden = true;
-      th.innerHTML = '<b>Спасибо, заказ принят!</b><p>Как вам удобнее оплатить? Нажмите, и откроется WhatsApp с готовым сообщением, его останется только отправить.</p>' +
+      if (d.get('pay') === 'cash') th.innerHTML = '<b>Спасибо, заказ принят!</b><p>Оплата наличными при получении в Беэр-Якове. Мы свяжемся с вами по телефону или в WhatsApp, чтобы договориться о времени.</p>';
+      else th.innerHTML = '<b>Спасибо, заказ принят!</b><p>Как вам удобнее оплатить? Нажмите, и откроется WhatsApp с готовым сообщением, его останется только отправить.</p>' +
         '<div class="th-pay"><a class="btn solid sm" target="_blank" rel="noopener" href="' + esc(waMsg('через Bit')) + '">' + ICON_WA + 'Через Bit</a>' +
         '<a class="btn ghost sm" target="_blank" rel="noopener" href="' + esc(waMsg('банковским переводом')) + '">' + ICON_WA + 'Банковским переводом</a></div>' +
         '<p class="th-or">Или просто дождитесь: мы сами свяжемся с вами по телефону или в WhatsApp.</p>';

@@ -7,8 +7,8 @@
      ORDER_TO          where orders arrive
      TURNSTILE_SECRET  Turnstile secret key (encrypted); when set, every order must pass the bot check
      SITE_ORIGIN       optional, e.g. https://your-domain; when set, orders from other sites are refused
-   Paying on the site (card or Bit) works once MORNING_ID and MORNING_SECRET are set (see _lib/morning.js):
-   the answer then carries payUrl, the customer pays on Morning's page, and /api/pay-notify sends the digital books. */
+   Once MORNING_ID and MORNING_SECRET are set (see _lib/morning.js) every order is paid up front: card or Bit on Morning's page
+   (the answer carries payUrl, and /api/pay-notify sends the digital books), or cash, only when collecting in Beer Yaakov. */
 
 import { hasBookKey, seal } from '../_lib/books.js';
 import { hasMorning, paymentForm } from '../_lib/morning.js';
@@ -85,8 +85,11 @@ export async function onRequestPost({ request, env }) {
     ['street', 'house', 'apt', 'city'].forEach(k => { if (!f[k]) missing.push(k); });
     if (f.zip && !/^([0-9]{5}|[0-9]{7})$/.test(f.zip)) missing.push('zip');
   }
-  // paying now (card or Bit on Morning's page) needs an e-mail for the receipt; without Morning set up, the order falls back to paying later
-  const pay = hasMorning(env) && (d.pay === 'card' || d.pay === 'bit') ? d.pay : '';
+  // with Morning set up there is no "pay later": card or Bit now, or cash at pickup. Card and Bit need an e-mail for the receipt
+  const prepaid = hasMorning(env);
+  const cash = prepaid && d.pay === 'cash' && hasPrint && pickup;
+  const pay = prepaid && (d.pay === 'card' || d.pay === 'bit') ? d.pay : '';
+  if (prepaid && !pay && !cash) missing.push('pay');
   if ((hasPdf || pay) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email)) missing.push('email');
   if (missing.length) return json({ ok: false, error: 'missing', fields: missing }, 422);
   if (!hasPdf && !pay) f.email = '';                                // the e-mail is used only for a digital copy or a receipt
@@ -135,7 +138,9 @@ export async function onRequestPost({ request, env }) {
         remarks: 'yurimoor.co.il',
         successUrl: base + '/?paid=1', failureUrl: base + '/?paid=0', notifyUrl: base + '/api/pay-notify', custom
       });
-    } catch (e) { payUrl = ''; payNo = ''; }
+    } catch (e) { payUrl = ''; }
+    // no payment page means no order: the buyer is offered WhatsApp instead, so nothing arrives unpaid
+    if (!payUrl) return json({ ok: false, error: 'payment unavailable' }, 502);
   }
 
   const send = body => fetch('https://api.resend.com/emails', {
@@ -146,9 +151,9 @@ export async function onRequestPost({ request, env }) {
   const toSeller = await send({
     from: env.ORDER_FROM, to: [env.ORDER_TO], reply_to: f.email || undefined,
     subject: 'Заказ книг: ' + f.name + ', ' + total + ' ₪' + (payUrl ? ' (оплата на сайте, ' + payNo + ')' : ''),
-    text: (payUrl ? 'Покупатель переходит к оплате на сайте (' + (pay === 'bit' ? 'Bit' : 'карта') + '). Письмо об оплате придёт отдельно.\n\n' : '') + 'Новый заказ с сайта:\n' + rows.map(r => '• ' + r.text).join('\n') + '\nИтого: ' + totalTxt +
+    text: (cash ? 'Оплата наличными при самовывозе в Беэр-Якове.\n\n' : '') + (payUrl ? 'Покупатель переходит к оплате на сайте (' + (pay === 'bit' ? 'Bit' : 'карта') + '). Письмо об оплате придёт отдельно.\n\n' : '') + 'Новый заказ с сайта:\n' + rows.map(r => '• ' + r.text).join('\n') + '\nИтого: ' + totalTxt +
       '\n\nИмя: ' + f.name + '\nТелефон: ' + f.phone + (addr ? (pickup ? '\nПолучение: ' : '\nАдрес: ') + addr : '') + (f.email ? '\nE-mail: ' + f.email : '') + '\nИсточник: ' + (f.src || 'неизвестно'),
-    html: wrap('<h2 style="margin:0 0 12px">Новый заказ с сайта</h2>' + (payUrl ? '<p style="background:#eef6ee;padding:10px 14px;border-radius:8px">Покупатель переходит к оплате на сайте (' + (pay === 'bit' ? 'Bit' : 'карта') + '). Письмо об оплате придёт отдельно.</p>' : '') + orderTable +
+    html: wrap('<h2 style="margin:0 0 12px">Новый заказ с сайта</h2>' + (cash ? '<p style="background:#fff6e0;padding:10px 14px;border-radius:8px">Оплата наличными при самовывозе в Беэр-Якове.</p>' : '') + (payUrl ? '<p style="background:#eef6ee;padding:10px 14px;border-radius:8px">Покупатель переходит к оплате на сайте (' + (pay === 'bit' ? 'Bit' : 'карта') + '). Письмо об оплате придёт отдельно.</p>' : '') + orderTable +
       '<p style="margin:16px 0 0"><b>Имя:</b> ' + esc(f.name) + '<br><b>Телефон:</b> <a href="tel:' + esc(f.phone.replace(/[^0-9+]/g, '')) + '">' + esc(f.phone) + '</a>' +
       (addr ? (pickup ? '<br><b>Получение:</b> ' : '<br><b>Адрес:</b> ') + esc(addr) : '') + (f.email ? '<br><b>E-mail:</b> ' + esc(f.email) : '') +
       '<br><span style="color:#667">Источник: ' + esc(f.src || 'неизвестно') + '</span></p>')
