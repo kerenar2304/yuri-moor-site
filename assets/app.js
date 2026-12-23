@@ -5,6 +5,10 @@
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var BOOKS = window.BOOKS || [], SHOP = window.SHOP || {};
   var byId = {}; BOOKS.forEach(function (b) { byId[b.id] = b; });
+  // printed stock: left 0 = sold out (digital only), 1-5 = last copies
+  function printOut(b) { return !!b && b.left === 0; }
+  function printLow(b) { return !!b && b.left > 0 && b.left <= 5; }
+  var LOW_TXT = 'Последние экземпляры', OUT_TXT = 'Печатная закончилась';
   var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   /* where this visit came from (ad campaign or referring site), kept for this tab only and sent with the order
@@ -273,10 +277,30 @@
         '</div></div>' +
         '<h3 class="card-t"' + (b.rtl ? ' dir="rtl" lang="he"' : '') + '><a href="' + bookHref(b.id) + '">' + esc(b.title) + '</a></h3>' +
         '<p class="card-tags"><span class="tag">' + esc(b.rtl ? 'На иврите' : b.wide ? 'Разговорник' : (SERIES_TAG[b.series] || 'Книга')) + '</span>' + (b.vol || b.isNew ? '<span class="tag soft">' + esc(meta) + '</span>' : '') + '</p>' +
-        '<div class="card-foot"><span class="card-pr"><b>' + SHOP.PRICE + ' ₪</b>' + (b.pdf ? '<small>Цифровая копия ' + SHOP.PDF_PRICE + ' ₪</small>' : '') + '</span><button type="button" class="card-buy-btn" data-qb="' + b.id + '" aria-label="Купить: ' + esc(b.title) + '">' + ICON_CART + '</button></div>' +
+        (printLow(b) ? '<p class="stock-tag">' + LOW_TXT + '</p>' : printOut(b) ? '<p class="stock-tag out">Только цифровая копия</p>' : '') +
+        '<div class="card-foot"><span class="card-pr">' + (printOut(b) ? '<b>' + SHOP.PDF_PRICE + ' ₪</b><small>Цифровая копия</small>' : '<b>' + SHOP.PRICE + ' ₪</b>' + (b.pdf ? '<small>Цифровая копия ' + SHOP.PDF_PRICE + ' ₪</small>' : '')) + '</span><button type="button" class="card-buy-btn" data-qb="' + b.id + '" aria-label="Купить: ' + esc(b.title) + '">' + ICON_CART + '</button></div>' +
         '</article>';
   }
   window.YMcard = function (b) { return cardHTML(b, false); };
+  // pre-built pages (book pages, the static catalog) get the stock state too
+  function applyStock() {
+    BOOKS.forEach(function (b) {
+      if (!printLow(b) && !printOut(b)) return;
+      $$('.card[data-id="' + b.id + '"]').forEach(function (c) {
+        if ($('.stock-tag', c)) return;
+        var tags = $('.card-tags', c); if (!tags) return;
+        var t = document.createElement('p'); t.className = 'stock-tag' + (printOut(b) ? ' out' : ''); t.textContent = printOut(b) ? 'Только цифровая копия' : LOW_TXT;
+        tags.parentNode.insertBefore(t, tags.nextSibling);
+        if (printOut(b)) { var pr = $('.card-pr', c); if (pr) pr.innerHTML = '<b>' + SHOP.PDF_PRICE + ' ₪</b><small>Цифровая копия</small>'; }
+      });
+      $$('.pg-fmt [data-add="' + b.id + '|print"]').forEach(function (btn) {
+        var box = btn.closest('.pg-fmt'); if (box.dataset.stock) return; box.dataset.stock = '1';
+        if (printOut(b)) { box.classList.add('pg-out'); $('b', box).textContent = OUT_TXT; $('small', box).textContent = 'Можно заказать цифровую копию'; btn.remove(); }
+        else { var n = document.createElement('em'); n.className = 'stock-note'; n.textContent = LOW_TXT; box.insertBefore(n, $('b', box)); }
+      });
+    });
+  }
+  applyStock(); window.YMstock = applyStock;
   function filter(f) {
     $$('.tabs [role=tab]').forEach(function (t) { t.setAttribute('aria-selected', String(t.dataset.f === f)); });
     $$('.card', grid).forEach(function (c) { c.hidden = !(f === 'all' || c.dataset.series === f || (f === 'fav' && fav.indexOf(c.dataset.id) > -1)); });
@@ -312,8 +336,9 @@
       '<p class="qb-by">Юрий Моор-Мурадов</p>' +
       (b.pages ? '<button type="button" class="qb-link" data-read="' + b.id + '">Читать отрывок</button>' : '') +
       '<div class="qb-fmts' + (b.pdf ? '' : ' one') + '">' +
-        '<div class="qb-f main"><span>' + ICON_BOOK + 'Печатная книга</span><b>' + SHOP.PRICE + ' ₪</b><small>+ доставка ' + SHOP.SHIPPING + ' ₪</small>' +
-          '<button type="button" class="qb-add" data-add="' + b.id + '|print">' + ICON_CART + 'В корзину</button></div>' +
+        (printOut(b) ? '<div class="qb-f qb-out"><span>' + ICON_BOOK + 'Печатная книга</span><b>' + OUT_TXT + '</b><small>Можно заказать цифровую копию</small></div>' :
+        '<div class="qb-f main"><span>' + ICON_BOOK + 'Печатная книга</span><b>' + SHOP.PRICE + ' ₪</b><small>' + (printLow(b) ? '<em class="stock-note">' + LOW_TXT + '</em> · ' : '') + '+ доставка ' + SHOP.SHIPPING + ' ₪</small>' +
+          '<button type="button" class="qb-add" data-add="' + b.id + '|print">' + ICON_CART + 'В корзину</button></div>') +
         (b.pdf ? '<div class="qb-f"><span>' + ICON_PDF + 'Цифровая копия</span><b>' + pdfPrice + '</b><small>на e-mail</small>' +
           '<button type="button" class="qb-add" data-add="' + b.id + '|pdf">' + ICON_CART + 'В корзину</button></div>' : '') +
       '</div>' +
@@ -365,7 +390,9 @@
     $('#bd-sub').textContent = b.ru ? b.ru + (b.sub ? ' · ' + b.sub : '') : (b.or ? 'или ' + b.or : (b.sub || ''));
     $('#bd-text').innerHTML = b.text.map(function (p) { return '<p>' + esc(p).replace(/\[\[(.+?)\]\]/g, '<span class="ph">[[$1]]</span>') + '</p>'; }).join('');
     var pdf = $('input[name=fmt][value=pdf]', dlg); pdf.disabled = !b.pdf;
-    $('input[name=fmt][value=print]', dlg).checked = true;
+    var pr = $('input[name=fmt][value=print]', dlg); pr.disabled = printOut(b);
+    if (printOut(b) && b.pdf) pdf.checked = true; else pr.checked = true;
+    var prs = pr.parentNode.querySelector('small'); if (prs) { if (!prs.dataset.orig) prs.dataset.orig = prs.textContent; prs.textContent = printOut(b) ? OUT_TXT : printLow(b) ? LOW_TXT + ' · ' + prs.dataset.orig : prs.dataset.orig; }
     $('#bd-pdfprice').innerHTML = b.pdf ? (SHOP.PDF_PRICE ? SHOP.PDF_PRICE + ' ₪, на e-mail' : '<span class="ph">[[цена]]</span>') : 'скоро';
     var rd = $('#bd-read'); rd.hidden = !b.pages;
     $('#bd-wa').href = 'https://wa.me/' + SHOP.PHONE + '?text=' + encodeURIComponent('Здравствуйте! Вопрос о книге «' + (b.ru || b.title) + '»: ');
@@ -408,7 +435,8 @@
   try { cart = JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { cart = []; }
   // whatever was stored, keep only known books, a known format and a sane quantity
   cart = (Array.isArray(cart) ? cart : []).filter(function (c) { return c && byId[c.id]; })
-    .map(function (c) { return { id: c.id, fmt: c.fmt === 'pdf' ? 'pdf' : 'print', q: Math.max(1, Math.min(50, parseInt(c.q, 10) || 1)) }; });
+    .map(function (c) { return { id: c.id, fmt: c.fmt === 'pdf' ? 'pdf' : 'print', q: Math.max(1, Math.min(50, parseInt(c.q, 10) || 1)) }; })
+    .filter(function (c) { return !(c.fmt === 'print' && printOut(byId[c.id])); });
   function save() { try { localStorage.setItem(KEY, JSON.stringify(cart)); } catch (e) {} }
   function priceOf(c) { return c.fmt === 'pdf' ? SHOP.PDF_PRICE : SHOP.PRICE; }
   function toast(t) { var el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(function () { el.classList.remove('on'); }, 1800); }
@@ -459,6 +487,7 @@
     coCheck();
   }
   function add(id, fmt) {
+    if (fmt === 'print' && printOut(byId[id])) { toast(OUT_TXT + '. Можно заказать цифровую копию'); return; }
     var c = cart.filter(function (x) { return x.id === id && x.fmt === fmt; })[0];
     if (c) c.q++; else cart.push({ id: id, fmt: fmt, q: 1 });
     var th = $('#cart-thanks'); if (th) th.hidden = true;

@@ -2481,3 +2481,9 @@ html body .gift-sec .gift-head h2 em{display:block;font:inherit;font-style:norma
   .gift{padding-top:150px}
   .gift-chip{padding:0 12px;font-size:15px;gap:6px}.gift-chip b{font-size:16px}
 }
+/* printed stock: last copies / sold out */
+.stock-tag{margin:6px 0 0;font:600 12.5px/1.3 var(--fam);color:#9a3a12}
+.stock-tag.out{color:var(--accent-ink)}
+.stock-note{font-style:normal;font-weight:600;color:#9a3a12}
+.pg-fmt .stock-note{display:inline-block;padding:5px 10px;border-radius:999px;background:#fbeee6;font:600 12.5px/1 var(--fam)}
+.qb-out b,.pg-out b{font-size:18px!important;color:var(--accent-ink)}

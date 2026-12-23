@@ -22,6 +22,8 @@ const CATALOG = {
   z8: 'Новые приключения иврита', prig: 'Приглашение к ограблению', debut: 'Дебют частного детектива', shp: 'Шпионы попадаются на мелочах',
   nhd: 'Нет худа без добра', heb: 'Первое расследование частного детектива (на иврите)', razg: 'Разговорник русский-иврит'
 };
+// printed copies sold out: only the digital copy can be ordered (matches left:0 in assets/books.js)
+const PRINT_OUT = new Set([]);
 const DIGITAL = new Set(['isr', 'z1', 'z2', 'z3', 'z4', 'z5', 'z6', 'z7', 'z8', 'prig', 'debut', 'shp', 'nhd', 'heb', 'razg']);
 
 const SELLER_RU = 'Продавец: Керен Арлихман, עוסק פטור, ת.ז. 317066652. Адрес для возвратов: ברקת 2, באר יעקב.';
@@ -65,7 +67,7 @@ export async function onRequestPost({ request, env }) {
   // only known books, in a format that exists, with a sane quantity
   const items = (Array.isArray(d.items) ? d.items : []).slice(0, 30)
     .map(i => ({ id: String(i && i.id), fmt: i && i.fmt === 'pdf' ? 'pdf' : 'print', q: Math.max(1, Math.min(50, parseInt(i && i.q, 10) || 1)) }))
-    .filter(i => CATALOG[i.id] && (i.fmt === 'print' || DIGITAL.has(i.id)));
+    .filter(i => CATALOG[i.id] && (i.fmt === 'print' ? !PRINT_OUT.has(i.id) : DIGITAL.has(i.id)));
   const f = {
     name: noLinks(clean(d.name, 60)), phone: clean(d.phone, 30), email: clean(d.email, 120),
     src: noLinks(clean(d.src, 80)), street: clean(d.street, 80), house: clean(d.house, 12), apt: clean(d.apt, 12), city: clean(d.city, 60), zip: clean(d.zip, 10)

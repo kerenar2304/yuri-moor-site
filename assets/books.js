@@ -12,7 +12,9 @@ window.SHOP = {
 
 /* series: hebrew | detective | other. vol = number in the «Занимательный иврит» series.
    cover/spine: files in assets/covers (null = series-style CSS cover until the real one arrives).
-   pages: number of excerpt pages in assets/pages/<id>-N.webp. pdf: a digital copy can be sold. */
+   pages: number of excerpt pages in assets/pages/<id>-N.webp. pdf: a digital copy can be sold.
+   left: printed copies left in stock. 1-5 shows «Последние экземпляры»; 0 = print sold out, only the digital copy
+   (also add the id to PRINT_OUT in functions/api/order.js). Leave it out while stock is normal. */
 window.BOOKS = [
   { id:'isr', series:'other', title:'Израиль для начинающих', sub:'Малоизвестный Израиль: имена, события, факты', cover:'isr', spine:'isr', pages:4, pdf:true, isNew:true, tone:'#2a3f7a',
     text:['Почему Голда Меир разрешила королю Иордании напасть на Израиль? Воевали ли в небе лётчики Израиля с лётчиками из СССР? Кого здесь называют левыми, а кого правыми? Служил ли Гречко в ЦАХАЛе? (Да, служил, и не один Гречко.)',
@@ -28,7 +30,7 @@ window.BOOKS = [
           'Книга выросла из рубрики «Прогулки с ивритом» в газете «Новости недели», которую читатели не могли отложить.'] },
   { id:'z4', series:'hebrew', vol:4, title:'Сленг, жаргон и прочие краски иврита', or:'Занимательный иврит 4', cover:'z4', spine:'z4', pages:4, pdf:true, tone:'#7a2f3b',
     text:['Израильский сленг со всеми его русскими, арабскими, английскими и прочими составляющими. Живой язык улицы, армии и рынка, которому не учат в ульпане.'] },
-  { id:'z5', series:'hebrew', vol:5, title:'Иврит на пятёрку', or:'Занимательный иврит 5', cover:'z5', spine:'z5', pages:4, pdf:true, tone:'#1f6fb0',
+  { id:'z5', series:'hebrew', vol:5, title:'Иврит на пятёрку', or:'Занимательный иврит 5', cover:'z5', spine:'z5', pages:4, pdf:true, left:5, tone:'#1f6fb0',
     text:['Продолжает и дополняет серию бестселлеров. Лёгким пером, в свойственной ему манере тонкого юмора, автор раскрывает тайны древнего и такого молодого языка.',
           'И это не только об иврите: со страниц его «пятикнижия» встаёт образ сегодняшнего Израиля во всей его красе.'] },
   { id:'z6', series:'hebrew', vol:6, title:'Иврит в эфире', or:'Занимательный иврит 6', cover:'z6', spine:'z6', pages:4, pdf:true, tone:'#0d2a6b',
