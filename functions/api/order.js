@@ -152,7 +152,7 @@ export async function onRequestPost({ request, env }) {
     } catch (e) { payUrl = ''; payErr = String(e && e.message || e).slice(0, 300); }
     // no payment page means no order: the buyer is offered WhatsApp instead, so nothing arrives unpaid.
     // In the hidden test the answer also says why (Morning's own error text; never a key)
-    if (!payUrl) return json(d.paytest === '1' ? { ok: false, error: 'payment unavailable', detail: payErr } : { ok: false, error: 'payment unavailable' }, 502);
+    if (!payUrl) return json(d.paytest === '1' ? { ok: false, error: 'payment unavailable', detail: payErr } : { ok: false, error: 'payment unavailable' }, 409);   // 409, not 502: Cloudflare swaps a 502 for its own error page
   }
 
   const send = body => fetch('https://api.resend.com/emails', {
