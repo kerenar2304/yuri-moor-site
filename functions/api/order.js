@@ -134,7 +134,7 @@ export async function onRequestPost({ request, env }) {
   }
 
   // paying now: Morning's payment page first, so a failure there still lets the order go through to be paid later
-  let payUrl = '', payNo = '';
+  let payUrl = '', payNo = '', payErr = '';
   if (pay) {
     try {
       payNo = Date.now().toString(36).toUpperCase() + '-' + crypto.getRandomValues(new Uint32Array(1))[0].toString(36).toUpperCase();
@@ -149,9 +149,10 @@ export async function onRequestPost({ request, env }) {
         remarks: 'yurimoor.co.il',
         successUrl: base + '/?paid=1', failureUrl: base + '/?paid=0', notifyUrl: base + '/api/pay-notify', custom
       });
-    } catch (e) { payUrl = ''; }
-    // no payment page means no order: the buyer is offered WhatsApp instead, so nothing arrives unpaid
-    if (!payUrl) return json({ ok: false, error: 'payment unavailable' }, 502);
+    } catch (e) { payUrl = ''; payErr = String(e && e.message || e).slice(0, 300); }
+    // no payment page means no order: the buyer is offered WhatsApp instead, so nothing arrives unpaid.
+    // In the hidden test the answer also says why (Morning's own error text; never a key)
+    if (!payUrl) return json(d.paytest === '1' ? { ok: false, error: 'payment unavailable', detail: payErr } : { ok: false, error: 'payment unavailable' }, 502);
   }
 
   const send = body => fetch('https://api.resend.com/emails', {
