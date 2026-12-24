@@ -12,7 +12,6 @@
 
 import { hasBookKey, seal } from '../_lib/books.js';
 import { hasMorning, paymentForm } from '../_lib/morning.js';
-import { israelDate, saveRecord } from '../_lib/records.js';
 
 // paying on the site for everyone: switch to true together with SHOP.ONLINE_PAY in assets/books.js.
 // Until then only the hidden test (?paytest=yuri2412 on the site, sent here as paytest) pays through Morning.
@@ -183,18 +182,6 @@ export async function onRequestPost({ request, env }) {
       '<br><span style="color:#667">Источник: ' + esc(f.src || 'неизвестно') + '</span></p>')
   });
   if (!toSeller.ok) return json({ ok: false, error: 'send failed' }, 502);
-
-  // the order, for Keren's panel: counted once paid (card or Bit) or as cash at pickup; printed books by post wait there to be posted
-  await saveRecord(env, {
-    no: orderNo, date: israelDate(), who: f.name, phone: f.phone, email: f.email || undefined, via: 'אתר',
-    items: items.flatMap(i => Array.from({ length: i.q }, () => [i.id, i.fmt])),
-    postage: hasPrint && !pickup ? SHIPPING : 0, total,
-    pay: pay === 'bit' ? 'ביט' : pay === 'card' ? 'כרטיס' : cash ? 'מזומן' : '',
-    state: payUrl ? 'awaiting' : cash ? 'cash' : 'unpaid',
-    by: hasPrint ? (pickup ? 'איסוף' : 'דואר') : 'PDF במייל',
-    env: hasPrint && !pickup ? [f.name, f.street + ' ' + f.house + ', דירה ' + f.apt, f.city + (f.zip ? ' ' + f.zip : ''), 'טל׳ ' + f.phone] : undefined,
-    source: f.src || 'לא ידוע'
-  });
 
   // 1b. the send-book button, to the seller only, with no customer address to reply to
   if (sendLink && !payUrl) {
