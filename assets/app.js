@@ -602,7 +602,7 @@
     pf.addEventListener('change', renderCart);
   }
   // consent to the terms: a checkbox with links, required before ordering (also a condition of the card clearing)
-  if (co && SHOP.ONLINE_PAY && !$('[name=agree]', co)) {
+  if (co && !$('[name=agree]', co)) {
     var ag = document.createElement('label'); ag.className = 'co-agree';
     ag.innerHTML = '<input type="checkbox" name="agree" value="1" required> <span>Мне есть 18 лет, я прочитал(а) и принимаю <a href="terms" target="_blank">условия покупки</a> и <a href="privacy" target="_blank">политику конфиденциальности</a></span>';
     co.insertBefore(ag, $('button[type=submit]', co));
