@@ -680,17 +680,19 @@
       coErr.hidden = false;
       if (window.turnstile) try { turnstile.reset(); } catch (er) {}
     };
-    var done = function () {
+    var done = function (no) {
+      no = /^YMBOOK-[A-Z0-9]+$/.test(no || '') ? no : '';
       // the order is already in the seller's mail; the thanks screen offers one tap to WhatsApp with the order and the chosen payment
       var waMsg = function (pay) {
-        return 'https://wa.me/' + SHOP.PHONE + '?text=' + encodeURIComponent('Здравствуйте! Я оформил(а) заказ на сайте yurimoor.co.il:\n' + lines.join('\n') +
+        return 'https://wa.me/' + SHOP.PHONE + '?text=' + encodeURIComponent('Здравствуйте! Я оформил(а) заказ на сайте yurimoor.co.il' + (no ? ' (' + no + ')' : '') + ':\n' + lines.join('\n') +
           '\nИтого: ' + sum + ' ₪\nИмя: ' + (d.get('name') || '') + '\n\nХочу оплатить ' + pay + '.');
       };
       coBtn.classList.remove('busy'); co.reset();
       cart = []; save(); renderCart();
       var th = $('#cart-thanks'); th.hidden = false; $('#cart-empty').hidden = true;
-      if (d.get('pay') === 'cash') th.innerHTML = '<b>Спасибо, заказ принят!</b><p>Оплата наличными при получении в Беэр-Якове. Мы свяжемся с вами по телефону или в WhatsApp, чтобы договориться о времени.</p>';
-      else th.innerHTML = '<b>Спасибо, заказ принят!</b><p>Как вам удобнее оплатить? Нажмите, и откроется WhatsApp с готовым сообщением, его останется только отправить.</p>' +
+      var thTitle = '<b>Спасибо, заказ' + (no ? ' ' + esc(no) : '') + ' принят!</b>';
+      if (d.get('pay') === 'cash') th.innerHTML = thTitle + '<p>Оплата наличными при получении в Беэр-Якове. Мы свяжемся с вами по телефону или в WhatsApp, чтобы договориться о времени.</p>';
+      else th.innerHTML = thTitle + '<p>Как вам удобнее оплатить? Нажмите, и откроется WhatsApp с готовым сообщением, его останется только отправить.</p>' +
         '<div class="th-pay"><a class="btn solid sm" target="_blank" rel="noopener" href="' + esc(waMsg('через Bit')) + '">' + ICON_WA + 'Через Bit</a>' +
         '<a class="btn ghost sm" target="_blank" rel="noopener" href="' + esc(waMsg('банковским переводом')) + '">' + ICON_WA + 'Банковским переводом</a></div>' +
         '<p class="th-or">Или просто дождитесь: мы сами свяжемся с вами по телефону или в WhatsApp.</p>';
@@ -713,7 +715,7 @@
           if (!PAYTEST) track('Purchase', bought);
           // paying now: the order is already in the seller's mail; the cart stays until the payment page sends the buyer back
           if (j && j.payUrl && /^https:\/\//.test(j.payUrl)) { location.href = j.payUrl; return; }
-          done();
+          done(j && j.orderNo);
         }, function () { if (!PAYTEST) track('Purchase', bought); done(); });
         if (r.status === 422) return r.json().then(function (j) { fail(j.fields); }, function () { fail(); });
         fail(); // too many tries (429), a failed bot check (403), or mail down (502/503)

@@ -40,6 +40,19 @@ const CANCEL_RU = 'Отменить покупку цифровой копии �
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const clean = (v, max) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, max);
 const noLinks = s => s.replace(/(https?:\/\/|www\.)\S*/gi, '').replace(/\S+\.(com|net|org|ru|info|io|xyz|top|link|site)\b\S*/gi, '');
+// order numbers YMBOOK-1000, 1001, ... kept in the KV namespace bound as ORDERS (Cloudflare → Pages → Settings → Bindings).
+// Without the binding, or if KV fails, the order gets a time-based code instead, so nothing is ever blocked.
+async function nextOrderNo(env) {
+  try {
+    if (env.ORDERS) {
+      const n = (parseInt(await env.ORDERS.get('seq'), 10) || 999) + 1;
+      await env.ORDERS.put('seq', String(n));
+      return 'YMBOOK-' + n;
+    }
+  } catch (e) {}
+  return 'YMBOOK-' + Date.now().toString(36).toUpperCase();
+}
+
 const json = (body, status) => new Response(JSON.stringify(body), {
   status: status || 200, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }
 });
@@ -134,10 +147,10 @@ export async function onRequestPost({ request, env }) {
   }
 
   // paying now: Morning's payment page first, so a failure there still lets the order go through to be paid later
-  let payUrl = '', payNo = '', payErr = '';
+  const orderNo = await nextOrderNo(env);
+  let payUrl = '', payNo = orderNo, payErr = '';
   if (pay) {
     try {
-      payNo = Date.now().toString(36).toUpperCase() + '-' + crypto.getRandomValues(new Uint32Array(1))[0].toString(36).toUpperCase();
       const description = 'Заказ книг ' + payNo;
       // the custom value comes back with the payment: signed, so nobody can make up an order that was never paid
       const custom = await seal(env, { k: payNo, e: f.email, n: f.name, b: pdfIds, s: total, t: Date.now(), p: hasPrint ? 1 : 0 });
@@ -162,10 +175,10 @@ export async function onRequestPost({ request, env }) {
   // 1. the order, to the seller
   const toSeller = await send({
     from: env.ORDER_FROM, to: [env.ORDER_TO], reply_to: f.email || undefined,
-    subject: 'Заказ книг: ' + f.name + ', ' + total + ' ₪' + (payUrl ? ' (оплата на сайте, ' + payNo + ')' : ''),
+    subject: 'Заказ книг: ' + orderNo + ', ' + f.name + ', ' + total + ' ₪' + (payUrl ? ' (оплата на сайте)' : ''),
     text: (cash ? 'Оплата наличными при самовывозе в Беэр-Якове.\n\n' : '') + (payUrl ? 'Покупатель переходит к оплате на сайте (' + (pay === 'bit' ? 'Bit' : 'карта') + '). Письмо об оплате придёт отдельно.\n\n' : '') + 'Новый заказ с сайта:\n' + rows.map(r => '• ' + r.text).join('\n') + '\nИтого: ' + totalTxt +
       '\n\nИмя: ' + f.name + '\nТелефон: ' + f.phone + (addr ? (pickup ? '\nПолучение: ' : '\nАдрес: ') + addr : '') + (f.email ? '\nE-mail: ' + f.email : '') + '\nИсточник: ' + (f.src || 'неизвестно'),
-    html: wrap('<h2 style="margin:0 0 12px">Новый заказ с сайта</h2>' + (cash ? '<p style="background:#fff6e0;padding:10px 14px;border-radius:8px">Оплата наличными при самовывозе в Беэр-Якове.</p>' : '') + (payUrl ? '<p style="background:#eef6ee;padding:10px 14px;border-radius:8px">Покупатель переходит к оплате на сайте (' + (pay === 'bit' ? 'Bit' : 'карта') + '). Письмо об оплате придёт отдельно.</p>' : '') + orderTable +
+    html: wrap('<h2 style="margin:0 0 12px">Новый заказ с сайта: ' + esc(orderNo) + '</h2>' + (cash ? '<p style="background:#fff6e0;padding:10px 14px;border-radius:8px">Оплата наличными при самовывозе в Беэр-Якове.</p>' : '') + (payUrl ? '<p style="background:#eef6ee;padding:10px 14px;border-radius:8px">Покупатель переходит к оплате на сайте (' + (pay === 'bit' ? 'Bit' : 'карта') + '). Письмо об оплате придёт отдельно.</p>' : '') + orderTable +
       '<p style="margin:16px 0 0"><b>Имя:</b> ' + esc(f.name) + '<br><b>Телефон:</b> <a href="tel:' + esc(f.phone.replace(/[^0-9+]/g, '')) + '">' + esc(f.phone) + '</a>' +
       (addr ? (pickup ? '<br><b>Получение:</b> ' : '<br><b>Адрес:</b> ') + esc(addr) : '') + (f.email ? '<br><b>E-mail:</b> ' + esc(f.email) : '') +
       '<br><span style="color:#667">Источник: ' + esc(f.src || 'неизвестно') + '</span></p>')
@@ -177,7 +190,7 @@ export async function onRequestPost({ request, env }) {
     try {
       await send({
         from: env.ORDER_FROM, to: [env.ORDER_TO],
-        subject: 'שליחת ספר דיגיטלי: ' + f.name + ' (לא להעביר ללקוח)',
+        subject: 'שליחת ספר דיגיטלי: ' + f.name + ', ' + orderNo + ' (לא להעביר ללקוח)',
         text: 'כשהתשלום של ' + f.name + ' יתקבל, לשליחת הספר: ' + sendLink + '\n\nאת המייל הזה לא מעבירים ולא עונים עליו ללקוח.',
         html: wrap('<div dir="rtl"><p style="margin:0 0 12px">הזמנה של <b>' + esc(f.name) + '</b> כוללת ספר דיגיטלי. כשהתשלום יתקבל, לחצי:</p>' +
           '<p style="margin:0 0 16px"><a href="' + esc(sendLink) + '" style="display:inline-block;background:#0d2b52;color:#fff;text-decoration:none;font-weight:bold;padding:14px 26px;border-radius:26px">התשלום התקבל? שלחי את הספר ללקוח</a></p>' +
@@ -192,7 +205,7 @@ export async function onRequestPost({ request, env }) {
     try {
       await send({
         from: env.ORDER_FROM, to: [f.email], reply_to: env.ORDER_TO,
-        subject: 'Ваш заказ принят: книги Юрия Моор-Мурадова',
+        subject: 'Ваш заказ ' + orderNo + ' принят: книги Юрия Моор-Мурадова',
         text: 'Здравствуйте!\n\nСпасибо, ваш заказ принят:\n' + rows.map(r => '• ' + r.text).join('\n') + '\nИтого: ' + totalTxt +
           '\n\nМы свяжемся с вами по телефону или в WhatsApp, подтвердим заказ и пришлём реквизиты для оплаты (Bit или банковский перевод). ' +
           'Цифровая копия придёт на этот адрес после оплаты.\n\n' + SELLER_RU + '\n' + CANCEL_RU + '\n\nВопросы: WhatsApp ' + PHONE_TXT + ' или ответ на это письмо.',
@@ -203,5 +216,5 @@ export async function onRequestPost({ request, env }) {
       });
     } catch (e) {}
   }
-  return json(payUrl ? { ok: true, payUrl } : { ok: true });
+  return json(payUrl ? { ok: true, payUrl, orderNo } : { ok: true, orderNo });
 }
