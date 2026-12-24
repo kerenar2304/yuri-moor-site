@@ -2,6 +2,7 @@
 window.SHOP = {
   PRICE: 50,
   PDF_PRICE: 40,
+  ONLINE_PAY: true,               // card or Bit on Morning's payment page for everyone (with ONLINE_PAY in functions/api/order.js)
   SHIPPING: 25,                   // postage for printed books by post, per order (pickup in Beer Yaakov is free)
   PHONE: '972547419393',
   PHONE_TXT: '054-741-93-93',

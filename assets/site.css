@@ -2490,3 +2490,31 @@ html body .gift-sec .gift-head h2 em{display:block;font:inherit;font-style:norma
 #checkout .co-agree{display:flex;align-items:flex-start;gap:10px;font-size:var(--fs-small,15px);line-height:1.5;cursor:pointer;margin:4px 0}
 #checkout .co-agree input{width:22px;height:22px;min-height:0;flex:0 0 22px;margin:2px 0 0;accent-color:#0d2b52}
 #checkout .co-agree a{text-decoration:underline}
+
+/* cart page (/korzina): books and the order form on the left, a short summary that stays in view on the right */
+.cp{padding-bottom:clamp(48px,7vw,96px)}
+.cp-h,html[data-font=bebas] .cp-h{margin:0 0 clamp(20px,3vw,36px);font-size:clamp(38px,5vw,72px);line-height:1;color:var(--dark)}
+.cp-h:focus{outline:none}
+.cart.cart-page{position:static;inset:auto;z-index:auto;width:auto;transform:none;transition:none;box-shadow:none;background:none}
+.cart-page .cart-in{height:auto;overflow:visible;padding:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,420px);gap:24px clamp(32px,5vw,80px);align-items:start}
+.cart-page .cart-in>*{grid-column:1;min-width:0}
+.cart-page .cart-foot{grid-column:2;grid-row:1/span 5;position:sticky;top:calc(var(--hdr-h,72px) + 24px);display:grid;gap:14px;padding:clamp(20px,2.4vw,32px);border-radius:18px;background:var(--light);box-shadow:0 24px 60px -34px rgba(13,43,82,.45)}
+.cart-page .cart-foot[hidden]{display:none}
+.cart-page .cart-in:has(#cart-foot[hidden])>#checkout{display:none}
+.cart-page .cart-in:has(#cart-foot[hidden])>*{grid-column:1/-1}
+.cart-page #checkout{max-width:640px;margin-top:clamp(8px,2vw,24px)}
+.cart-page #checkout .btn{width:auto;justify-self:start;padding-inline:28px}
+.cp-sub,html[data-font=bebas] .cp-sub{margin:0 0 4px;font-size:clamp(26px,2.6vw,36px);line-height:1.1;color:var(--dark)}
+.cart-page .cart-list{gap:0}
+.cart-page .ci{grid-template-columns:84px minmax(0,1fr) auto;gap:20px;padding:20px 0}
+.cart-page .ci .th{width:84px}
+.cart-page .cart-empty{font-size:var(--fs-body);margin:0}
+@media (max-width:900px){
+  .cart-page .cart-in{grid-template-columns:minmax(0,1fr)}
+  .cart-page .cart-foot{grid-column:1;grid-row:auto;position:static;order:1}
+  .cart-page #checkout{order:2;max-width:none}
+  .cart-page #checkout .btn{width:100%}
+  .cart-page .ci{grid-template-columns:64px minmax(0,1fr) auto;gap:14px;padding:16px 0}
+  .cart-page .ci .th{width:64px}
+  .cp-h,.cp-sub{margin-left:12px}
+}

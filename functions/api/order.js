@@ -15,10 +15,9 @@ import { hasMorning, paymentForm } from '../_lib/morning.js';
 
 // paying on the site for everyone: switch to true together with SHOP.ONLINE_PAY in assets/books.js.
 // Until then only the hidden test (?paytest=yuri2412 on the site, sent here as paytest) pays through Morning.
-const ONLINE_PAY = false;
+const ONLINE_PAY = true;
 
 const PRICE = { print: 50, pdf: 40 };
-const TEST_PRICE = 1, TEST_TITLE = 'Тестовый товар', TEST_FILE = 'razg';   // the hidden test item: 1 ₪, sends the phrasebook PDF
 const SHIPPING = 25;                                                // printed books by post, per order; pickup is free
 const PHONE_TXT = '054-741-93-93';
 const MAX_BODY = 16 * 1024;
@@ -86,12 +85,9 @@ export async function onRequestPost({ request, env }) {
   }
 
   // only known books, in a format that exists, with a sane quantity
-  // the 1 ₪ test item exists only in the hidden test: a digital copy that delivers the phrasebook PDF
-  const isTest = d.paytest === '1' && hasMorning(env);
   const items = (Array.isArray(d.items) ? d.items : []).slice(0, 30)
     .map(i => ({ id: String(i && i.id), fmt: i && i.fmt === 'pdf' ? 'pdf' : 'print', q: Math.max(1, Math.min(50, parseInt(i && i.q, 10) || 1)) }))
-    .filter(i => i.id === 'test' ? isTest && i.fmt === 'pdf' && (i.q = 1)
-      : CATALOG[i.id] && (i.fmt === 'print' ? !PRINT_OUT.has(i.id) : DIGITAL.has(i.id)));
+    .filter(i => CATALOG[i.id] && (i.fmt === 'print' ? !PRINT_OUT.has(i.id) : DIGITAL.has(i.id)));
   const f = {
     name: noLinks(clean(d.name, 60)), phone: clean(d.phone, 30), email: clean(d.email, 120),
     src: noLinks(clean(d.src, 80)), street: clean(d.street, 80), house: clean(d.house, 12), apt: clean(d.apt, 12), city: clean(d.city, 60), zip: clean(d.zip, 10)
@@ -120,7 +116,7 @@ export async function onRequestPost({ request, env }) {
 
   let total = 0;
   const rows = items.map(i => {
-    const sum = (i.id === 'test' ? TEST_PRICE : PRICE[i.fmt]) * i.q, title = i.id === 'test' ? TEST_TITLE : CATALOG[i.id]; total += sum;
+    const sum = PRICE[i.fmt] * i.q, title = CATALOG[i.id]; total += sum;
     return { title, fmt: i.fmt, q: i.q, sum, text: title + ' (' + (i.fmt === 'pdf' ? 'цифровая копия' : 'печатная') + ') × ' + i.q + ' = ' + sum + ' ₪' };
   });
   // postage is its own line in the table and part of the total
@@ -140,7 +136,7 @@ export async function onRequestPost({ request, env }) {
   // for a digital copy: a signed one-click link that lets the seller send the book once the payment is in.
   // It travels in an e-mail of its own, so answering the customer from the order e-mail never quotes it to them.
   const base = env.SITE_ORIGIN ? env.SITE_ORIGIN.split(',')[0].trim() : new URL(request.url).origin;
-  const pdfIds = [...new Set(items.filter(i => i.fmt === 'pdf').map(i => i.id === 'test' ? TEST_FILE : i.id))];
+  const pdfIds = [...new Set(items.filter(i => i.fmt === 'pdf').map(i => i.id))];
   let sendLink = '';
   if (hasPdf && hasBookKey(env)) {
     sendLink = base + '/api/send-book?t=' + encodeURIComponent(await seal(env, { e: f.email, n: f.name, b: pdfIds, t: Date.now() }));
@@ -162,7 +158,7 @@ export async function onRequestPost({ request, env }) {
           city: hasPrint && !pickup ? f.city : undefined, zip: f.zip || undefined, add: true },
         income: rows.map(r => ({ description: r.ship ? r.title : r.title + (r.fmt === 'pdf' ? ' (PDF)' : ''), quantity: r.ship ? 1 : r.q, price: r.ship ? r.sum : r.sum / r.q, currency: 'ILS', vatType: 0 })),
         remarks: 'yurimoor.co.il',
-        successUrl: base + '/?paid=1', failureUrl: base + '/?paid=0', notifyUrl: base + '/api/pay-notify', custom
+        successUrl: base + '/korzina?paid=1', failureUrl: base + '/korzina?paid=0', notifyUrl: base + '/api/pay-notify', custom
       });
     } catch (e) { payUrl = ''; payErr = String(e && e.message || e).slice(0, 300); }
     // no payment page means no order: the buyer is offered WhatsApp instead, so nothing arrives unpaid.

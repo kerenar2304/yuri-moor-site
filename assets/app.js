@@ -14,9 +14,6 @@
   } catch (e) {}
   if (PAYTEST) SHOP.ONLINE_PAY = true;
   var byId = {}; BOOKS.forEach(function (b) { byId[b.id] = b; });
-  // the hidden test also gets a 1 ₪ digital item, in the cart only (never in the catalog), to try a real payment cheaply
-  var TEST = { id: 'test', title: 'Тестовый товар', sub: 'Проверка оплаты', tone: '#6b6f80', pdf: true };
-  if (PAYTEST) byId.test = TEST;
   // printed stock: left 0 = sold out (digital only), 1-5 = last copies
   function printOut(b) { return !!b && b.left === 0; }
   function printLow(b) { return !!b && b.left > 0 && b.left <= 5; }
@@ -474,7 +471,7 @@
     .map(function (c) { return { id: c.id, fmt: c.fmt === 'pdf' ? 'pdf' : 'print', q: Math.max(1, Math.min(50, parseInt(c.q, 10) || 1)) }; })
     .filter(function (c) { return !(c.fmt === 'print' && printOut(byId[c.id])); });
   function save() { try { localStorage.setItem(KEY, JSON.stringify(cart)); } catch (e) {} }
-  function priceOf(c) { return c.id === 'test' ? 1 : c.fmt === 'pdf' ? SHOP.PDF_PRICE : SHOP.PRICE; }
+  function priceOf(c) { return c.fmt === 'pdf' ? SHOP.PDF_PRICE : SHOP.PRICE; }
   function toast(t) { var el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(function () { el.classList.remove('on'); }, 1800); }
   function renderCart() {
     var n = cart.reduce(function (s, c) { return s + c.q; }, 0);
@@ -513,8 +510,8 @@
     if (!waBox && $('#checkout')) {
       waBox = document.createElement('div'); waBox.className = 'cart-wa'; waBox.id = 'cart-wa';
       waBox.innerHTML = '<a class="btn solid sm" target="_blank" rel="noopener" data-cart-wa>' + ICON_WA + 'Заказать в WhatsApp</a>' +
-        '<p>Без формы: откроется WhatsApp с вашим заказом, останется только отправить. Или заполните форму ниже.</p>';
-      $('#checkout').insertAdjacentElement('beforebegin', waBox);
+        '<p>Без формы: откроется WhatsApp с вашим заказом, останется только отправить. Или заполните форму заказа.</p>';
+      $('#cart-note').insertAdjacentElement('afterend', waBox);
       $('[data-cart-wa]', waBox).addEventListener('click', function () {
         track('Contact', { content_ids: cart.map(function (c) { return c.id; }), content_type: 'product', currency: 'ILS', content_name: 'whatsapp-cart', content_category: adCode() || 'direct' });
       });
@@ -544,13 +541,6 @@
     save(); renderCart(); toast('Добавлено в корзину ✓');
     track('AddToCart', { content_ids: [id], content_type: 'product', value: fmt === 'pdf' ? SHOP.PDF_PRICE : SHOP.PRICE, currency: 'ILS' });
   }
-  // the hidden test: a small fixed button that puts the 1 ₪ item into the cart
-  if (PAYTEST) {
-    var tb = document.createElement('button'); tb.type = 'button'; tb.className = 'paytest-btn'; tb.textContent = 'Тест: товар за 1 ₪ в корзину';
-    tb.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:9999;padding:10px 14px;border-radius:20px;border:0;background:#6b6f80;color:#fff;font:600 14px Arial,sans-serif;cursor:pointer';
-    tb.addEventListener('click', function () { if (!cart.some(function (c) { return c.id === 'test'; })) add('test', 'pdf'); else toast('Уже в корзине'); });
-    document.body.appendChild(tb);
-  }
   // price buttons on the catalog cards
   document.addEventListener('click', function (e) {
     var btn = e.target.closest('[data-add]'); if (!btn) return;
@@ -574,18 +564,22 @@
     addBtn.textContent = 'В корзине ✓'; setTimeout(function () { addBtn.textContent = 'В корзину'; }, 1500);
   });
   var cartEl = $('#cart'), scrim = $('#scrim'), lastFocus = null;
+  // the cart is its own page (/korzina): elsewhere every way into the cart goes there
+  var onCartPage = !!(cartEl && cartEl.classList.contains('cart-page'));
+  if (!onCartPage && /[?&]paid=[01]/.test(location.search)) { location.replace('korzina' + location.search); return; }
   function openCart() {
+    if (onCartPage) { var h = $('.cp-h'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } return; }
+    location.href = 'korzina'; return;
     lastFocus = document.activeElement; cartEl.hidden = false; scrim.hidden = false;
     requestAnimationFrame(function () { cartEl.classList.add('open'); $('.x', cartEl).focus(); });
     document.documentElement.classList.add('lock');
   }
   function closeCart() {
+    if (onCartPage) return;
     cartEl.classList.remove('open'); scrim.hidden = true; document.documentElement.classList.remove('lock');
     setTimeout(function () { cartEl.hidden = true; }, reduce ? 0 : 450); if (lastFocus) lastFocus.focus();
   }
   $$('[data-cart-open]').forEach(function (b) { b.addEventListener('click', function () { if (dlg && dlg.open) dlg.close(); openCart(); }); });
-  // the hidden test link ?paytest=yuri2412&add=test: only the 1 ₪ item in the cart, and the cart open
-  if (PAYTEST && /[?&]add=test\b/.test(location.search)) { cart = [{ id: 'test', fmt: 'pdf', q: 1 }]; save(); renderCart(); openCart(); }
   document.addEventListener('click', function (e) { if (e.target.closest('[data-cart-close]')) closeCart(); });
   if (scrim) scrim.addEventListener('click', closeCart);
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && cartEl && !cartEl.hidden) closeCart(); });
