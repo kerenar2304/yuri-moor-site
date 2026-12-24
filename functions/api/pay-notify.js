@@ -24,12 +24,33 @@ export async function onRequestPost({ request, env }) {
   if (!o || !o.k || !(o.s > 0)) return ok();                      // not ours: answer quietly, do nothing
 
   const description = 'Заказ книг ' + o.k;
-  let receipt = null;
-  try { receipt = await findPaidReceipt(env, { description, custom, amount: o.s, since: o.t }); }
-  catch (e) { return new Response('check failed', { status: 502 }); }   // Morning down: a non-200 lets it try again
-  if (!receipt) return new Response('no receipt', { status: 404 });
-
   const self = new URL(request.url).origin;
+  // the notice can arrive a moment before Morning has written the receipt: look a few times before giving up
+  let receipt = null, why = '';
+  for (let n = 0; n < 4 && !receipt; n++) {
+    if (n) await new Promise(r => setTimeout(r, 4000));
+    try { receipt = await findPaidReceipt(env, { description, custom, amount: o.s, since: o.t }); why = receipt ? '' : 'no matching receipt'; }
+    catch (e) { why = String(e && e.message || e).slice(0, 200); }
+  }
+  if (!receipt) {
+    // a signed order of ours whose payment could not be confirmed: tell the seller once, with a manual send button, instead of staying silent
+    const books0 = (Array.isArray(o.b) ? o.b : []).filter(id => BOOK_FILE[id]);
+    const link0 = books0.length ? self + '/api/send-book?t=' + encodeURIComponent(await seal(env, { e: o.e, n: o.n, b: books0, t: Date.now() })) : '';
+    await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + env.RESEND_API_KEY, 'Content-Type': 'application/json', 'Idempotency-Key': 'unverified-' + o.k },
+      body: JSON.stringify({
+        from: env.ORDER_FROM, to: [env.ORDER_TO],
+        subject: 'הודעת תשלום שלא אומתה: ' + o.n + ', ' + o.s + ' ₪ (' + o.k + ')',
+        html: '<div dir="rtl" style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#0d2b52;max-width:560px">' +
+          '<p>Morning דיווח על תשלום להזמנה <b>' + esc(o.k) + '</b> (' + esc(o.n) + ', ' + o.s + ' ₪), אבל לא מצאתי קבלה תואמת, ולכן הספרים לא נשלחו אוטומטית.</p>' +
+          '<p>אם הגיעה קבלה מ-Morning על הסכום הזה, התשלום אמיתי' + (link0 ? ' ואפשר לשלוח את הספרים בכפתור:' : '.') + '</p>' +
+          (link0 ? '<p><a href="' + esc(link0) + '" style="display:inline-block;background:#0d2b52;color:#fff;text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:24px">שליחת הספרים ללקוח</a></p>' : '') +
+          '<p style="color:#667;font-size:13px">סיבה טכנית: ' + esc(why) + '</p></div>'
+      })
+    }).catch(() => null);
+    return new Response('no receipt', { status: 409 });
+  }
   const books = (Array.isArray(o.b) ? o.b : []).filter(id => BOOK_FILE[id]);
   const failed = books.length ? await sendBooks(env, self, o, books, 'pay-' + o.k) : [];
 
