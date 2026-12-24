@@ -2,6 +2,7 @@
    Settings (Cloudflare → Pages → Settings → Variables and Secrets):
      MORNING_ID      API key ID     (Morning → Settings → Developers → API)
      MORNING_SECRET  API key secret (encrypted)
+     MORNING_PLUGIN_ID the clearing plugin id Morning gives (plain text); without it Morning answers "no active clearing terminal"
      MORNING_SANDBOX optional; set to 1 to use Morning's sandbox (with the sandbox keys) for testing.
    The receipt (type 400, קבלה, for an exempt dealer) is made by Morning itself once the customer pays. */
 
@@ -34,7 +35,7 @@ async function call(env, path, body, tok) {
 export async function paymentForm(env, o) {
   const j = await call(env, '/payments/form', {
     description: o.description, type: 400, amount: o.amount, currency: 'ILS', vatType: 0, lang: 'he', maxPayments: 1,
-    group: o.group, client: o.client, income: o.income, remarks: o.remarks,
+    group: o.group, pluginId: String(env.MORNING_PLUGIN_ID || '').trim() || undefined, client: o.client, income: o.income, remarks: o.remarks,
     successUrl: o.successUrl, failureUrl: o.failureUrl, notifyUrl: o.notifyUrl, custom: o.custom
   });
   if (!j.url) throw new Error('morning form ' + (j.errorCode || '') + ' ' + (j.errorDescription || ''));
