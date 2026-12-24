@@ -14,6 +14,9 @@
   } catch (e) {}
   if (PAYTEST) SHOP.ONLINE_PAY = true;
   var byId = {}; BOOKS.forEach(function (b) { byId[b.id] = b; });
+  // the hidden test also gets a 1 ₪ digital item, in the cart only (never in the catalog), to try a real payment cheaply
+  var TEST = { id: 'test', title: 'Тестовый товар', sub: 'Проверка оплаты', tone: '#6b6f80', pdf: true };
+  if (PAYTEST) byId.test = TEST;
   // printed stock: left 0 = sold out (digital only), 1-5 = last copies
   function printOut(b) { return !!b && b.left === 0; }
   function printLow(b) { return !!b && b.left > 0 && b.left <= 5; }
@@ -471,7 +474,7 @@
     .map(function (c) { return { id: c.id, fmt: c.fmt === 'pdf' ? 'pdf' : 'print', q: Math.max(1, Math.min(50, parseInt(c.q, 10) || 1)) }; })
     .filter(function (c) { return !(c.fmt === 'print' && printOut(byId[c.id])); });
   function save() { try { localStorage.setItem(KEY, JSON.stringify(cart)); } catch (e) {} }
-  function priceOf(c) { return c.fmt === 'pdf' ? SHOP.PDF_PRICE : SHOP.PRICE; }
+  function priceOf(c) { return c.id === 'test' ? 1 : c.fmt === 'pdf' ? SHOP.PDF_PRICE : SHOP.PRICE; }
   function toast(t) { var el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(function () { el.classList.remove('on'); }, 1800); }
   function renderCart() {
     var n = cart.reduce(function (s, c) { return s + c.q; }, 0);
@@ -540,6 +543,13 @@
     var th = $('#cart-thanks'); if (th) th.hidden = true;
     save(); renderCart(); toast('Добавлено в корзину ✓');
     track('AddToCart', { content_ids: [id], content_type: 'product', value: fmt === 'pdf' ? SHOP.PDF_PRICE : SHOP.PRICE, currency: 'ILS' });
+  }
+  // the hidden test: a small fixed button that puts the 1 ₪ item into the cart
+  if (PAYTEST) {
+    var tb = document.createElement('button'); tb.type = 'button'; tb.className = 'paytest-btn'; tb.textContent = 'Тест: товар за 1 ₪ в корзину';
+    tb.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:9999;padding:10px 14px;border-radius:20px;border:0;background:#6b6f80;color:#fff;font:600 14px Arial,sans-serif;cursor:pointer';
+    tb.addEventListener('click', function () { if (!cart.some(function (c) { return c.id === 'test'; })) add('test', 'pdf'); else toast('Уже в корзине'); });
+    document.body.appendChild(tb);
   }
   // price buttons on the catalog cards
   document.addEventListener('click', function (e) {
@@ -700,11 +710,11 @@
     fetch('api/order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(order) })
       .then(function (r) {
         if (r.ok) return r.json().then(function (j) {
-          track('Purchase', bought);
+          if (!PAYTEST) track('Purchase', bought);
           // paying now: the order is already in the seller's mail; the cart stays until the payment page sends the buyer back
           if (j && j.payUrl && /^https:\/\//.test(j.payUrl)) { location.href = j.payUrl; return; }
           done();
-        }, function () { track('Purchase', bought); done(); });
+        }, function () { if (!PAYTEST) track('Purchase', bought); done(); });
         if (r.status === 422) return r.json().then(function (j) { fail(j.fields); }, function () { fail(); });
         fail(); // too many tries (429), a failed bot check (403), or mail down (502/503)
       }, function () { fail(); });
