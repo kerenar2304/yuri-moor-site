@@ -1,6 +1,6 @@
 // New Year gift section (#gift, Dec 2026): the gift ad's night sky on a canvas (fir branches with glass baubles
 // in the top corners, drifting festive lights, falling snow), the postal-deadline countdown, and "all three to the cart".
-// Gone from data-until (26.12). Drawing code ported from _tools/ad-gift-motion.html.
+// Gone from data-until (28.12; the section is deleted Sunday 27.12). Drawing code ported from _tools/ad-gift-motion.html.
 (function () {
   var sec = document.getElementById('gift'); if (!sec) return;
   var day = function (v) { return new Date(v + 'T00:00:00'); }, now = new Date();
