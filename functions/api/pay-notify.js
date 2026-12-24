@@ -5,6 +5,7 @@
    Needs MORNING_ID, MORNING_SECRET, BOOK_KEY, RESEND_API_KEY, ORDER_FROM, ORDER_TO. */
 import { BOOK_FILE, hasBookKey, seal, sendBooks, unseal } from '../_lib/books.js';
 import { findPaidReceipt, hasMorning } from '../_lib/morning.js';
+import { israelDate, updateRecord } from '../_lib/records.js';
 
 const ok = () => new Response('OK', { status: 200, headers: { 'Cache-Control': 'no-store' } });
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -79,6 +80,8 @@ export async function onRequest({ request, env }) {
       '<p><a href="' + esc(link) + '" style="display:inline-block;background:#0d2b52;color:#fff;text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:24px">שליחה ידנית של הספרים</a></p>';
   }
   const sent = books.filter(id => !failed.includes(BOOK_FILE[id])).map(id => BOOK_FILE[id]);
+  // the panel: paid now. Nothing left to do unless there is a printed book to post or hand over, or a book that failed to send
+  await updateRecord(env, o.k, { state: 'paid', paidOn: israelDate(), receipt: receipt.number || undefined, pdfSent: sent, pdfFailed: failed.length ? failed : undefined });
   await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: 'Bearer ' + env.RESEND_API_KEY, 'Content-Type': 'application/json', 'Idempotency-Key': 'paid-' + o.k },
