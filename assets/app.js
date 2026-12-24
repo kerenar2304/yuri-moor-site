@@ -584,6 +584,8 @@
     setTimeout(function () { cartEl.hidden = true; }, reduce ? 0 : 450); if (lastFocus) lastFocus.focus();
   }
   $$('[data-cart-open]').forEach(function (b) { b.addEventListener('click', function () { if (dlg && dlg.open) dlg.close(); openCart(); }); });
+  // the hidden test link ?paytest=yuri2412&add=test: only the 1 ₪ item in the cart, and the cart open
+  if (PAYTEST && /[?&]add=test\b/.test(location.search)) { cart = [{ id: 'test', fmt: 'pdf', q: 1 }]; save(); renderCart(); openCart(); }
   document.addEventListener('click', function (e) { if (e.target.closest('[data-cart-close]')) closeCart(); });
   if (scrim) scrim.addEventListener('click', closeCart);
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && cartEl && !cartEl.hidden) closeCart(); });

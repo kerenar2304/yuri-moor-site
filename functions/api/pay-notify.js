@@ -15,13 +15,30 @@ function findCustom(raw) {
   return m ? m[0] : '';
 }
 
-export async function onRequestPost({ request, env }) {
+// any method: Morning's notice format is not documented, so a GET is read too (its query string)
+export async function onRequest({ request, env }) {
   if (!hasMorning(env) || !hasBookKey(env) || !env.RESEND_API_KEY || !env.ORDER_FROM || !env.ORDER_TO) return new Response('not configured', { status: 503 });
-  const raw = (await request.text().catch(() => '')).slice(0, 64 * 1024);
+  const url = new URL(request.url);
+  const raw = ((request.method === 'POST' ? await request.text().catch(() => '') : '') + ' ' + url.search).slice(0, 64 * 1024);
   let decoded = raw; try { decoded = decodeURIComponent(raw.replace(/\+/g, ' ')); } catch (e) {}
-  const custom = findCustom(decoded);
-  const o = await unseal(env, custom);
-  if (!o || !o.k || !(o.s > 0)) return ok();                      // not ours: answer quietly, do nothing
+  let custom = findCustom(decoded);
+  let o = await unseal(env, custom);
+  // no signed token in the notice: find our order number in it and take the token we stored with the order
+  const no = (decoded.match(/YMBOOK-[A-Z0-9]+/) || [])[0];
+  if ((!o || !o.k) && no && env.ORDERS) {
+    const kept = await env.ORDERS.get('o:' + no).catch(() => null);
+    const ko = kept && await unseal(env, kept);
+    if (ko && ko.k === no) { custom = kept; o = ko; }
+  }
+  if (!o || !o.k || !(o.s > 0)) {
+    // a notice that names one of our orders but could not be read: show the seller what arrived, once per order, to fix it
+    if (no) await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + env.RESEND_API_KEY, 'Content-Type': 'application/json', 'Idempotency-Key': 'unread-' + no },
+      body: JSON.stringify({ from: env.ORDER_FROM, to: [env.ORDER_TO], subject: 'הודעת תשלום שלא זוהתה: ' + no,
+        text: 'Morning שלח הודעה על ההזמנה ' + no + ' והאתר לא הצליח לקרוא אותה. מה שהגיע (' + request.method + '):\n\n' + decoded.slice(0, 3000) }) }).catch(() => null);
+    return ok();                                                   // not ours: answer quietly, do nothing
+  }
 
   const description = 'Заказ книг ' + o.k;
   const self = new URL(request.url).origin;

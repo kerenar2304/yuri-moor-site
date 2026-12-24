@@ -154,6 +154,8 @@ export async function onRequestPost({ request, env }) {
       const description = 'Заказ книг ' + payNo;
       // the custom value comes back with the payment: signed, so nobody can make up an order that was never paid
       const custom = await seal(env, { k: payNo, e: f.email, n: f.name, b: pdfIds, s: total, t: Date.now(), p: hasPrint ? 1 : 0 });
+      // kept for 30 days by order number too, in case Morning's notice does not carry the custom value back
+      if (env.ORDERS) await env.ORDERS.put('o:' + payNo, custom, { expirationTtl: 30 * 86400 }).catch(() => {});
       payUrl = await paymentForm(env, {
         description, amount: total, group: pay === 'bit' ? 120 : 100,
         client: { name: f.name, emails: [f.email], phone: f.phone, address: hasPrint && !pickup ? f.street + ' ' + f.house + ', ' + f.apt : undefined,

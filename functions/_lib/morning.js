@@ -52,7 +52,8 @@ export async function findPaidReceipt(env, { description, custom, amount, since 
     if (d.description !== description || [3, 4].includes(d.status)) continue;     // cancelled receipts do not count
     const full = await call(env, '/documents/' + encodeURIComponent(d.id), null, tok);
     const c = typeof full.custom === 'string' ? full.custom : '';
-    if (c === custom && Number(full.amount || 0) + 0.001 >= amount) return full;
+    // the custom value proves it is ours; when Morning does not keep it on the receipt, its own receipt with our unique order number and the full amount is proof enough
+    if ((c ? c === custom : full.description === description) && Number(full.amount || 0) + 0.001 >= amount) return full;
   }
   return null;
 }
