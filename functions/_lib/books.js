@@ -47,3 +47,36 @@ export async function decryptBook(env, buf) {
   const bytes = new Uint8Array(buf);
   return crypto.subtle.decrypt({ name: 'AES-CBC', iv: bytes.slice(0, 16) }, k, bytes.slice(16));
 }
+
+const PHONE_TXT = '054-741-93-93';
+export const SELLER_RU = 'Продавец: Керен Арлихман, עוסק פטור, ת.ז. 317066652. Адрес для возвратов: ברקת 2, באר יעקב.';
+const escH = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// e-mails each digital book to the customer as a PDF attachment, one e-mail per book; returns the titles that failed.
+// idem: when given, Resend refuses to send the same book twice for it (a payment notice that arrives again sends nothing new)
+export async function sendBooks(env, self, o, books, idem) {
+  const failed = [];
+  for (const id of books) {
+    const title = BOOK_FILE[id];
+    const fileToken = await seal(env, { f: id, x: Date.now() + 3600 * 1000 });
+    const headers = { Authorization: 'Bearer ' + env.RESEND_API_KEY, 'Content-Type': 'application/json' };
+    if (idem) headers['Idempotency-Key'] = (idem + '-' + id).slice(0, 256);
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST', headers,
+      body: JSON.stringify({
+        from: env.ORDER_FROM, to: [o.e], reply_to: env.ORDER_TO || undefined,
+        subject: 'Ваша книга: ' + title,
+        text: 'Здравствуйте, ' + o.n + '!\n\nСпасибо за оплату. Книга «' + title + '» во вложении, в формате PDF.\nПриятного чтения!\n\n' +
+          'Вопросы: WhatsApp ' + PHONE_TXT + ' или ответ на это письмо.\n\n' + SELLER_RU,
+        html: '<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.55;color:#0d2b52;max-width:560px">' +
+          '<h2 style="margin:0 0 12px">Здравствуйте, ' + escH(o.n) + '!</h2><p>Спасибо за оплату. Книга <b>«' + escH(title) + '»</b> во вложении, в формате PDF.</p>' +
+          '<p>Приятного чтения!</p><p style="color:#667">Вопросы: WhatsApp <a href="https://wa.me/972547419393">' + PHONE_TXT + '</a> или ответ на это письмо.</p>' +
+          '<p style="color:#667;font-size:13px">' + escH(SELLER_RU) + '</p></div>',
+        attachments: [{ filename: title + '.pdf', path: self + '/api/book-file?t=' + encodeURIComponent(fileToken) }]
+      })
+    }).catch(() => null);
+    // 409 from Resend: this exact book was already sent for this payment
+    if (!res || (!res.ok && res.status !== 409)) failed.push(title);
+  }
+  return failed;
+}

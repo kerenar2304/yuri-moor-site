@@ -2487,3 +2487,6 @@ html body .gift-sec .gift-head h2 em{display:block;font:inherit;font-style:norma
 .stock-note{font-style:normal;font-weight:600;color:#9a3a12}
 .pg-fmt .stock-note{display:inline-block;padding:5px 10px;border-radius:999px;background:#fbeee6;font:600 12.5px/1 var(--fam)}
 .qb-out b,.pg-out b{font-size:18px!important;color:var(--accent-ink)}
+#checkout .co-agree{display:flex;align-items:flex-start;gap:10px;font-size:var(--fs-small,15px);line-height:1.5;cursor:pointer;margin:4px 0}
+#checkout .co-agree input{width:22px;height:22px;min-height:0;flex:0 0 22px;margin:2px 0 0;accent-color:#0d2b52}
+#checkout .co-agree a{text-decoration:underline}

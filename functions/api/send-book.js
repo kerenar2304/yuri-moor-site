@@ -3,11 +3,9 @@
         so a mail scanner that opens the link cannot send the book before payment.
    POST (that button) e-mails each digital book to the customer as a PDF attachment.
    Needs BOOK_KEY, RESEND_API_KEY and ORDER_FROM. */
-import { BOOK_FILE, hasBookKey, seal, unseal } from '../_lib/books.js';
+import { BOOK_FILE, hasBookKey, sendBooks, unseal } from '../_lib/books.js';
 
 const MAX_AGE = 90 * 24 * 3600 * 1000;
-const PHONE_TXT = '054-741-93-93';
-const SELLER_RU = 'Продавец: Керен Арлихман, עוסק פטור, ת.ז. 317066652. Адрес для возвратов: ברקת 2, באר יעקב.';
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -58,26 +56,7 @@ export async function onRequestPost({ request, env }) {
   const { o, books } = r;
 
   // one e-mail per book keeps every message far below the attachment size limit
-  const failed = [];
-  for (const id of books) {
-    const title = BOOK_FILE[id];
-    const fileToken = await seal(env, { f: id, x: Date.now() + 3600 * 1000 });
-    const res = await fetch('https://api.resend.com/emails', {
-      method: 'POST', headers: { Authorization: 'Bearer ' + env.RESEND_API_KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        from: env.ORDER_FROM, to: [o.e], reply_to: env.ORDER_TO || undefined,
-        subject: 'Ваша книга: ' + title,
-        text: 'Здравствуйте, ' + o.n + '!\n\nСпасибо за оплату. Книга «' + title + '» во вложении, в формате PDF.\nПриятного чтения!\n\n' +
-          'Вопросы: WhatsApp ' + PHONE_TXT + ' или ответ на это письмо.\n\n' + SELLER_RU,
-        html: '<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.55;color:#0d2b52;max-width:560px">' +
-          '<h2 style="margin:0 0 12px">Здравствуйте, ' + esc(o.n) + '!</h2><p>Спасибо за оплату. Книга <b>«' + esc(title) + '»</b> во вложении, в формате PDF.</p>' +
-          '<p>Приятного чтения!</p><p style="color:#667">Вопросы: WhatsApp <a href="https://wa.me/972547419393">' + PHONE_TXT + '</a> или ответ на это письмо.</p>' +
-          '<p style="color:#667;font-size:13px">' + esc(SELLER_RU) + '</p></div>',
-        attachments: [{ filename: title + '.pdf', path: self + '/api/book-file?t=' + encodeURIComponent(fileToken) }]
-      })
-    }).catch(() => null);
-    if (!res || !res.ok) failed.push(title);
-  }
+  const failed = await sendBooks(env, self, o, books);
 
   if (failed.length === books.length) return page('<h1>השליחה נכשלה</h1><p class="err">שום ספר לא נשלח. נסי שוב בעוד כמה דקות, ואם זה חוזר, בדקי את Resend.</p>', 502);
   return page('<h1 class="ok">נשלח ✓</h1>' + summary(o, books.filter(id => !failed.includes(BOOK_FILE[id]))) +
