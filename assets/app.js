@@ -79,7 +79,7 @@
   /* ---------- WhatsApp: which ad brought this visitor ----------
      Every WhatsApp button gets a short code on the first line of its message (код: TL), so the seller sees in the chat
      which ad the buyer came from, and the click counts as Contact in the pixel (consented visitors only). */
-  var AD_CODES = { 'sales-totah-long': 'TL', 'sales-totah': 'T', 'retarget': 'R', 'sales-gift': 'G', 'sales-detective': 'D', 'sales': 'S', 'ad1': 'A1', 'ad2': 'A2', 'ad3': 'A3' };
+  var AD_CODES = { 'sales-kashe': 'K', 'sales-totah-long': 'TL', 'sales-totah': 'T', 'retarget': 'R', 'sales-gift': 'G', 'sales-detective': 'D', 'sales': 'S', 'ad1': 'A1', 'ad2': 'A2', 'ad3': 'A3' };
   function adCode() {
     var s = ''; try { s = sessionStorage.getItem(SRC_KEY) || ''; } catch (e) {}
     if (!s || s === 'прямой заход') return '';
