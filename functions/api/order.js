@@ -18,7 +18,7 @@ import { israelDate, saveRecord } from '../_lib/records.js';
 // Until then only the hidden test (?paytest=yuri2412 on the site, sent here as paytest) pays through Morning.
 const ONLINE_PAY = true;
 
-const PRICE = { print: 50, pdf: 40 };
+const PRICE = { print: 55, pdf: 40 };
 const SHIPPING = 25;                                                // printed books by post, per order; pickup is free
 const PHONE_TXT = '054-741-93-93';
 const MAX_BODY = 16 * 1024;
@@ -82,7 +82,12 @@ export async function onRequestPost({ request, env }) {
     const ip = request.headers.get('cf-connecting-ip'); if (ip) form.append('remoteip', ip);
     const v = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body: form }).then(r => r.json()).catch(() => ({}));
     // Cloudflare's own reason codes (e.g. invalid-input-secret, timeout-or-duplicate) say what went wrong without exposing anything
-    if (!v.success) return json({ ok: false, error: 'missing', fields: ['turnstile'], codes: v['error-codes'] || [] }, 422);
+    if (!v.success) {
+      // a person whose bot check failed (seen in the Facebook in-app browser) leaves no order behind: tell the seller once,
+      // with the phone and the cart, so they can call back. Only with a real phone number, and once an hour per number.
+      await botCheckAlert(env, d, v['error-codes'] || [], request.headers.get('user-agent') || '').catch(() => {});
+      return json({ ok: false, error: 'missing', fields: ['turnstile'], codes: v['error-codes'] || [] }, 422);
+    }
   }
 
   // only known books, in a format that exists, with a sane quantity
@@ -102,7 +107,7 @@ export async function onRequestPost({ request, env }) {
   if (f.name.length < 3) missing.push('name');
   if (!/^[0-9+()\- ]{9,}$/.test(f.phone) || (f.phone.match(/[0-9]/g) || []).length < 9) missing.push('phone');
   if (hasPrint && !pickup) {
-    ['street', 'house', 'apt', 'city'].forEach(k => { if (!f[k]) missing.push(k); });
+    ['street', 'house', 'city'].forEach(k => { if (!f[k]) missing.push(k); });   // the apartment is optional: private houses have none
     if (f.zip && !/^([0-9]{5}|[0-9]{7})$/.test(f.zip)) missing.push('zip');
   }
   // with Morning set up there is no "pay later": card or Bit now, or cash at pickup. Card and Bit need an e-mail for the receipt
@@ -126,7 +131,7 @@ export async function onRequestPost({ request, env }) {
     rows.push({ title: 'Доставка почтой', ship: true, sum: SHIPPING, text: 'Доставка почтой = ' + SHIPPING + ' ₪' });
   }
   const totalTxt = total + ' ₪';
-  const addr = pickup ? 'самовывоз в Беэр-Якове' : hasPrint ? f.street + ' ' + f.house + ', кв. ' + f.apt + ', ' + f.city + (f.zip ? ', ' + f.zip : '') : '';
+  const addr = pickup ? 'самовывоз в Беэр-Якове' : hasPrint ? f.street + ' ' + f.house + (f.apt ? ', кв. ' + f.apt : '') + ', ' + f.city + (f.zip ? ', ' + f.zip : '') : '';
 
   const table = rows.map(r => '<tr><td style="padding:6px 0">' + esc(r.title) + (r.ship ? '' : ' <span style="color:#667">(' + (r.fmt === 'pdf' ? 'цифровая копия' : 'печатная') + ') × ' + r.q + '</span>') +
     '</td><td style="padding:6px 0;text-align:right;white-space:nowrap">' + r.sum + ' ₪</td></tr>').join('');
@@ -155,7 +160,7 @@ export async function onRequestPost({ request, env }) {
       if (env.ORDERS) await env.ORDERS.put('o:' + payNo, custom, { expirationTtl: 30 * 86400 }).catch(() => {});
       payUrl = await paymentForm(env, {
         description, amount: total, group: pay === 'bit' ? 120 : 100,
-        client: { name: f.name, emails: [f.email], phone: f.phone, address: hasPrint && !pickup ? f.street + ' ' + f.house + ', ' + f.apt : undefined,
+        client: { name: f.name, emails: [f.email], phone: f.phone, address: hasPrint && !pickup ? f.street + ' ' + f.house + (f.apt ? ', ' + f.apt : '') : undefined,
           city: hasPrint && !pickup ? f.city : undefined, zip: f.zip || undefined, add: true },
         income: rows.map(r => ({ description: r.ship ? r.title : r.title + (r.fmt === 'pdf' ? ' (PDF)' : ''), quantity: r.ship ? 1 : r.q, price: r.ship ? r.sum : r.sum / r.q, currency: 'ILS', vatType: 0 })),
         remarks: 'yurimoor.co.il',
@@ -192,7 +197,7 @@ export async function onRequestPost({ request, env }) {
     pay: pay === 'bit' ? 'ביט' : pay === 'card' ? 'כרטיס' : cash ? 'מזומן' : '',
     state: payUrl ? 'awaiting' : cash ? 'cash' : 'unpaid',
     by: hasPrint ? (pickup ? 'איסוף' : 'דואר') : 'PDF במייל',
-    env: hasPrint && !pickup ? [f.name, f.street + ' ' + f.house + ', דירה ' + f.apt, f.city + (f.zip ? ' ' + f.zip : ''), 'טל׳ ' + f.phone] : undefined,
+    env: hasPrint && !pickup ? [f.name, f.street + ' ' + f.house + (f.apt ? ', דירה ' + f.apt : ''), f.city + (f.zip ? ' ' + f.zip : ''), 'טל׳ ' + f.phone] : undefined,
     source: f.src || 'לא ידוע'
   });
 
@@ -228,4 +233,22 @@ export async function onRequestPost({ request, env }) {
     } catch (e) {}
   }
   return json(payUrl ? { ok: true, payUrl, orderNo } : { ok: true, orderNo });
+}
+
+async function botCheckAlert(env, d, codes, ua) {
+  const phone = clean(d.phone, 30), digits = (phone.match(/[0-9]/g) || []).length;
+  if (digits < 9 || !env.RESEND_API_KEY) return;
+  const key = 'tsf:' + phone.replace(/[^0-9]/g, '');
+  if (env.ORDERS) { if (await env.ORDERS.get(key)) return; await env.ORDERS.put(key, '1', { expirationTtl: 3600 }); }
+  const items = (Array.isArray(d.items) ? d.items : []).slice(0, 30)
+    .map(i => CATALOG[String(i && i.id)] ? CATALOG[String(i.id)] + ' (' + (i.fmt === 'pdf' ? 'цифровая' : 'печатная') + ') × ' + (parseInt(i.q, 10) || 1) : '')
+    .filter(Boolean);
+  const text = 'Покупатель заполнил форму, но проверка «я не робот» не прошла, и заказ не был отправлен.\n' +
+    'Ему показана кнопка WhatsApp с заказом. Если он не написал, стоит позвонить.\n\n' +
+    'Имя: ' + noLinks(clean(d.name, 60)) + '\nТелефон: ' + phone + '\nКорзина:\n' + (items.length ? items.map(t => '• ' + t).join('\n') : '(пусто)') +
+    '\n\nКод Cloudflare: ' + (codes.join(', ') || 'нет') + '\nБраузер: ' + String(ua).slice(0, 200);
+  await fetch('https://api.resend.com/emails', {
+    method: 'POST', headers: { Authorization: 'Bearer ' + env.RESEND_API_KEY, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ from: env.ORDER_FROM, to: [env.ORDER_TO], subject: 'Заказ не прошёл проверку: ' + phone, text })
+  });
 }

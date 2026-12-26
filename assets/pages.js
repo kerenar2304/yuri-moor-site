@@ -30,7 +30,7 @@
       '<a class="pg-x" href="./#books" aria-label="Закрыть и вернуться к книгам"></a>' +
       '<article class="pg-book">' +
         '<div class="pg-cover' + (b.wide ? ' wide' : '') + '">' + cover(b, 'pg-cv') +
-          (b.cover ? '<img class="pg-cv pg-back-cv" src="assets/covers/' + b.cover + '-back.webp" alt="Оборот: ' + esc(b.title) + '" hidden>' +
+          (b.cover ? '<img class="pg-cv pg-back-cv" loading="lazy" src="assets/covers/' + b.cover + '-back.webp" alt="Оборот: ' + esc(b.title) + '" hidden>' +
             '<div class="tabs pg-flip" role="tablist" aria-label="Сторона обложки"><button type="button" data-side="front" aria-selected="true">Обложка</button><button type="button" data-side="back" aria-selected="false">Оборот</button></div>' : '') +
         '</div>' +
         '<div class="pg-info">' +
@@ -47,7 +47,7 @@
           '</div>' +
           '<p class="pg-actions">' + (b.pages ? '<button type="button" class="pg-link" data-read-page>Читать отрывок</button>' : '') +
             '<a class="pg-link" href="' + wa + '" target="_blank" rel="noopener">Вопрос о книге в WhatsApp</a></p>' +
-          '<p class="pg-pay">Оплата через Bit или банковским переводом. Заказ через корзину на сайте, вопросы в WhatsApp. Печатную книгу можно забрать самовывозом в Беэр-Якове.</p>' +
+          '<p class="pg-pay">Оплата на сайте картой или Bit, на защищённой странице Morning. Печатную книгу можно забрать самовывозом в Беэр-Якове и оплатить наличными. Вопросы о книге в WhatsApp.</p>' +
         '</div>' +
       '</article>' +
       // the same cards as the catalog on the home page: cover, title, price, quick buy (book pages have no catalog, so the
@@ -58,6 +58,23 @@
           return '<a class="pg-mini" href="' + bookHref(x.id) + '">' + cover(x, 'pg-mini-cv') + '<b' + (x.rtl ? ' dir="rtl" lang="he"' : '') + '>' + esc(x.title) + '</b><span>' + esc(label(x)) + '</span></a>';
         }).join('') + '</div>') + '</section>';
     if (window.YMstock) window.YMstock();          // last copies / sold out (assets/books.js left)
+    // phones: the cover fills the first screen and the price sits a screen and a half lower, so the price and the button
+    // stay in a bar at the bottom until the buyer reaches the formats block itself (the CSS shows it only under 700px)
+    var fmts = root.querySelector('.pg-fmts'), out = b.left === 0;
+    if (fmts && (!out || b.pdf)) {
+      var pbar = document.createElement('div'); pbar.className = 'pbar'; pbar.setAttribute('role', 'region'); pbar.setAttribute('aria-label', 'Купить книгу');
+      pbar.innerHTML = '<p><b>' + (out ? pdfPrice : SHOP.PRICE + ' ₪') + '</b><small>' + (out ? 'Цифровая копия' : 'Печатная книга') + '</small></p>' +
+        '<button type="button" data-add="' + b.id + '|' + (out ? 'pdf' : 'print') + '">В корзину <span aria-hidden="true">→</span></button>';
+      document.body.appendChild(pbar); document.documentElement.classList.add('has-pbar');
+      // after adding, the same button leads on to the cart (the shared click handler in app.js adds the book first)
+      pbar.addEventListener('click', function (e) {
+        var a = e.target.closest('[data-add]'); if (!a) return;
+        setTimeout(function () { a.removeAttribute('data-add'); a.setAttribute('data-go-cart', ''); a.innerHTML = 'Оформить заказ <span aria-hidden="true">→</span>'; }, 0);
+      });
+      if ('IntersectionObserver' in window) {
+        new IntersectionObserver(function (en) { pbar.classList.toggle('on', !en[0].isIntersecting); }).observe(fmts);
+      } else pbar.classList.add('on');
+    }
     // the X always ends at the book list: back to the same scroll spot when the buyer came from the home page, otherwise to the catalog
     root.querySelector(".pg-x").addEventListener("click", function (e) {
       var fromSite = false; try { var r = document.referrer && new URL(document.referrer); fromSite = !!r && r.origin === location.origin && /^\/(index(\.html)?)?$/.test(r.pathname); } catch (er) {}

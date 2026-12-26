@@ -625,7 +625,8 @@
   if (co) co.addEventListener('focusin', function () { track('InitiateCheckout', { num_items: cart.reduce(function (n, c) { return n + c.q; }, 0), currency: 'ILS' }); }, { once: true });
   if (co) { co.addEventListener('input', function (e) { if (e.target.removeAttribute) e.target.removeAttribute('aria-invalid'); if (coErr && !co.querySelector('[aria-invalid]') && /^Проверьте/.test(coErr.textContent)) coErr.hidden = true; coCheck(); }); new MutationObserver(coCheck).observe(co, { attributes: true, subtree: true, attributeFilter: ['hidden'] }); coCheck(); }
   // Cloudflare Turnstile (bot check) runs only once its site key is set in SHOP
-  if (co && SHOP.TURNSTILE_SITEKEY) {
+  // only on the cart page: every other page still carries the old hidden form, and loading the check there costs time on a phone
+  if (co && onCartPage && SHOP.TURNSTILE_SITEKEY) {
     var ts = document.createElement('div'); ts.className = 'cf-turnstile'; ts.dataset.sitekey = SHOP.TURNSTILE_SITEKEY; ts.dataset.language = 'ru'; ts.dataset.theme = 'light';
     ts.dataset.appearance = 'interaction-only'; // shown only when Cloudflare really needs the buyer to click
     coBtn.parentNode.insertBefore(ts, coBtn);

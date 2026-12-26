@@ -2518,3 +2518,36 @@ html body .gift-sec .gift-head h2 em{display:block;font:inherit;font-style:norma
   .cart-page .ci .th{width:64px}
   .cp-h,.cp-sub{margin-left:12px}
 }
+
+/* ===== book page on a phone: price and «В корзину» stay in a bar at the bottom until the formats block is on screen ===== */
+.pbar{display:none}
+@media (max-width:700px){
+  .pbar{position:fixed;inset:auto 0 0;z-index:41;display:flex;align-items:center;justify-content:space-between;gap:12px;
+    padding:8px 16px calc(8px + env(safe-area-inset-bottom));background:var(--dark);color:var(--light);border-top:2px solid var(--sky);
+    transform:translateY(105%);transition:transform .35s var(--ease)}
+  .pbar.on{transform:none}
+  html.lock .pbar{transform:translateY(105%)}
+  .pbar p{margin:0;display:flex;flex-direction:column;line-height:1.15}
+  .pbar b{font-size:20px;font-weight:700}
+  .pbar small{font-size:13px;opacity:.75}
+  .pbar button{all:unset;box-sizing:border-box;min-height:44px;padding:0 20px;border-radius:999px;background:var(--sky);color:var(--dark);
+    font:600 16px/1 var(--fam);display:inline-flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap}
+  .pbar button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+  html.has-pbar body{padding-bottom:calc(64px + env(safe-area-inset-bottom))}
+  /* the cookie bar and the accessibility button already sit above a 56-64px bar */
+}
+@media (prefers-reduced-motion:reduce){.pbar{transition:none}}
+
+/* ===== QA 26.12: compact cookie bar on a phone, finger-size targets, the toast no longer covers «Оформить заказ» ===== */
+@media (max-width:700px){
+  .ck{flex-direction:row;flex-wrap:wrap;gap:8px 10px;padding:10px 12px;font-size:13px;line-height:1.35}
+  .ck p{flex-basis:100%}
+  .ck-btns{width:100%}
+  .ck-b{min-height:40px;font-size:14px}
+  .qty button{width:44px;height:44px}
+  .toast{bottom:auto;top:calc(72px + env(safe-area-inset-top));transform:translate(-50%,-20px)}
+  .toast.on{transform:translate(-50%,0)}
+}
+.qb-add{min-height:44px}
+.qb-x::after{content:"";position:absolute;inset:-6px}
+.pg-link{display:inline-flex;align-items:center;min-height:44px}
