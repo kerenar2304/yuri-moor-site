@@ -18,7 +18,7 @@ import { israelDate, saveRecord } from '../_lib/records.js';
 // Until then only the hidden test (?paytest=yuri2412 on the site, sent here as paytest) pays through Morning.
 const ONLINE_PAY = true;
 
-const PRICE = { print: 55, pdf: 40 };
+const PRICE = { print: 55, pdf: 45 };
 const SHIPPING = 25;                                                // printed books by post, per order; pickup is free
 const PHONE_TXT = '054-741-93-93';
 const MAX_BODY = 16 * 1024;

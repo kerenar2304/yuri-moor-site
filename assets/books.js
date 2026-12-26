@@ -1,7 +1,7 @@
 /* Catalog. Prices in shekels: printed copy PRICE, digital PDF copy PDF_PRICE. */
 window.SHOP = {
   PRICE: 55,
-  PDF_PRICE: 40,
+  PDF_PRICE: 45,
   ONLINE_PAY: true,               // card or Bit on Morning's payment page for everyone (with ONLINE_PAY in functions/api/order.js)
   SHIPPING: 25,                   // postage for printed books by post, per order (pickup in Beer Yaakov is free)
   PHONE: '972547419393',
